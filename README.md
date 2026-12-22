@@ -9,7 +9,7 @@
   <a href="README.ar.md">العربية</a>
 </p>
 
-Veyr runs your own Xbox Series copy of Grand Theft Auto VI on a Windows PC. It pairs a game host, forked from [VODKA](https://github.com/skuza-oss/vodka), with its own launcher that picks settings for your graphics card, installs what it needs and shows what caused each stutter.
+Veyr runs your own Xbox Series copy of Americas on a Windows PC. It pairs a game host, forked from [VODKA](https://github.com/skuza-oss/vodka), with its own launcher that picks settings for your graphics card, installs what it needs and shows what caused each stutter.
 
 > [!IMPORTANT]
 > **No game files are included.** You need your own copy with `game_scarlett_master.exe`. Veyr is a fan project and is not affiliated with Rockstar Games, Take-Two, Microsoft, Sony or NVIDIA. This is a release candidate, so back up your saves.
