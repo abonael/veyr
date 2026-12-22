@@ -1,0 +1,27 @@
+# Build output
+target/
+/release/
+/preview.html
+/engine/veyr-host.exe
+smoke*.json
+smoke*.txt
+
+# Runtimes the launcher downloads
+/engine/dlss/
+/engine/fsr/
+/engine/xess/
+/engine/streamline/
+/engine/data/
+/engine/cache/
+/engine/SDL3.dll
+
+# Player data and logs
+/user/
+/VeyrHost/user/
+*.log
+*.dmp
+
+# Game files must never be committed
+*.rpf
+*.xvd
+game_scarlett_master.exe

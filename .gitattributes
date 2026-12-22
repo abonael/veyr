@@ -1,0 +1,4 @@
+# Keep every byte as committed. Some files are part of the shader cache key.
+* -text
+/VeyrHost/** linguist-vendored
+/dist/** linguist-generated
