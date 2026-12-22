@@ -1,0 +1,179 @@
+[
+  {
+    "id": "agility",
+    "title": "Direct3D 12 Agility SDK 1.620.2",
+    "folder": "D3D12",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.620.2/microsoft.direct3d.d3d12.1.620.2.nupkg",
+    "items": [
+      {
+        "name": "D3D12Core.dll",
+        "entry": "build/native/bin/x64/D3D12Core.dll",
+        "sha": "70A6D47D335B4A15180544C01A35B84474522A369DC582D85FE057313A3AEAA0"
+      },
+      {
+        "name": "LICENSE.txt",
+        "entry": "LICENSE.txt",
+        "sha": "c30b054818f141f016901bbb6260069bed3bdb0ee30bbad52f389258ec1a50af"
+      }
+    ]
+  },
+  {
+    "id": "sdl",
+    "title": "SDL3 3.4.20",
+    "folder": "",
+    "url": "https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-3.4.20-win32-x64.zip",
+    "items": [
+      {
+        "name": "SDL3.dll",
+        "entry": "SDL3.dll",
+        "sha": "66844F10251CC1C10619ED5D8E4E3224F564900EE6D69BA87D63DE782ADDAE40"
+      },
+      {
+        "name": "sdl3-license.txt",
+        "entry": "LICENSE.txt",
+        "sha": "1c040b8271b37e5076359f8fd54240e371114112924d2df81ef87c7d6a1dfdfd"
+      }
+    ]
+  },
+  {
+    "id": "dlss",
+    "title": "NVIDIA DLSS 310.9.16",
+    "folder": "dlss",
+    "url": "https://github.com/NVIDIA/DLSS/raw/9981c6350dc58c0ce21f024fd65e31e851c31689/lib/Windows_x86_64/rel",
+    "items": [
+      {
+        "name": "nvngx_dlss.dll",
+        "entry": "",
+        "sha": "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e"
+      }
+    ]
+  },
+  {
+    "id": "fsr",
+    "title": "AMD FidelityFX 2.4.0",
+    "folder": "fsr",
+    "url": "https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/raw/7539ae8b6568ad29ed78a753404351daf3b5cca7/Kits/FidelityFX/signedbin",
+    "items": [
+      {
+        "name": "amd_fidelityfx_loader_dx12.dll",
+        "entry": "",
+        "sha": "e2191d3c0828be45eb8affd4e3ec0378f2293adc345b772a7170edcf3b021ecb"
+      },
+      {
+        "name": "amd_fidelityfx_upscaler_dx12.dll",
+        "entry": "",
+        "sha": "aad4fccccb29084a655f9a4f9f613bd22c8c03fb4a0f8840148cc6543b4ccace"
+      },
+      {
+        "name": "amd_fidelityfx_framegeneration_dx12.dll",
+        "entry": "",
+        "sha": "e6843252f58b0341a0d80f6a20bc0d840643ee95bc48c22cac08745344577bb6"
+      }
+    ]
+  },
+  {
+    "id": "xess",
+    "title": "Intel XeSS 3.0.2",
+    "folder": "xess",
+    "url": "https://github.com/intel/xess/releases/download/v3.0.2/XeSS_SDK_3.0.2.zip",
+    "items": [
+      {
+        "name": "libxess.dll",
+        "entry": "bin/libxess.dll",
+        "sha": "251659dd84a3e84de67c886a4186e01f3eca49b00641906fe38bb6b807e5d5b7"
+      },
+      {
+        "name": "libxess_fg.dll",
+        "entry": "bin/libxess_fg.dll",
+        "sha": "ec5e0c65e075570c6ede72618bb666d0be0c2e10b2ea9762c0fe8cb8e375ab27"
+      },
+      {
+        "name": "libxell.dll",
+        "entry": "bin/libxell.dll",
+        "sha": "d2030dcd694fda8f2ec7e044b13e6db8f0b56d4ba9113a5efad334e3f3ded8c7"
+      },
+      {
+        "name": "LICENSE.txt",
+        "entry": "LICENSE.txt",
+        "sha": "784be42c39a4a4d03cf85d88e15e59d75828fca773ce45b8dbfffbd7eaf208df"
+      }
+    ]
+  },
+  {
+    "id": "streamline",
+    "title": "NVIDIA Streamline 2.14.16",
+    "folder": "streamline",
+    "url": "https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.14.16/streamline-sdk-v2.14.16.zip",
+    "items": [
+      {
+        "name": "sl.interposer.dll",
+        "entry": "bin/x64/sl.interposer.dll",
+        "sha": "b1d7395aebd7b9722841d64dcf7433680020b6a8e421f851c16d5ba0c2182edf"
+      },
+      {
+        "name": "sl.common.dll",
+        "entry": "bin/x64/sl.common.dll",
+        "sha": "38eea3b4209afc455636ea372b5933d65fcc13becec6c84d101dcfc4d8648f75"
+      },
+      {
+        "name": "sl.dlss_g.dll",
+        "entry": "bin/x64/sl.dlss_g.dll",
+        "sha": "3ed9538df724993bea8a050195a6a78b9c8c8a566d5b05ade477aab3c390e90f"
+      },
+      {
+        "name": "sl.reflex.dll",
+        "entry": "bin/x64/sl.reflex.dll",
+        "sha": "443577e869352436ff7ec8f4d9c90418d3e95368436ce219261e0f4f07a38122"
+      },
+      {
+        "name": "sl.pcl.dll",
+        "entry": "bin/x64/sl.pcl.dll",
+        "sha": "5698c38e722318681f215c9fe68e45b9bedd51378acc699d8eee26e961e57770"
+      },
+      {
+        "name": "nvngx_dlssg.dll",
+        "entry": "bin/x64/nvngx_dlssg.dll",
+        "sha": "8d59d49b36410dd6b62fef2503a5871d347415bd85d943fa0848563a95dd50c7"
+      }
+    ]
+  },
+  {
+    "id": "mfg",
+    "title": "Universal MFG-Unlocker 1.7.3",
+    "folder": "mfg",
+    "url": "https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip",
+    "items": [
+      {
+        "name": "MFGUnlocker.dll",
+        "entry": "MFGUnlocker.dll",
+        "sha": "ae31d1d40ad47c017e7a61c94b40ee828475ebc544bf4a84711c70b7fa46db7c"
+      }
+    ]
+  },
+  {
+    "id": "rr",
+    "title": "NVIDIA DLSS Ray Reconstruction",
+    "folder": "dlss",
+    "url": "https://github.com/NVIDIA/DLSS/raw/9981c6350dc58c0ce21f024fd65e31e851c31689/lib/Windows_x86_64/rel",
+    "items": [
+      {
+        "name": "nvngx_dlssd.dll",
+        "entry": "",
+        "sha": "b49435ae346f227feafe7bbe937d88277ea0ee7323975ec06488f377fdb46cee"
+      }
+    ]
+  },
+  {
+    "id": "warp",
+    "title": "NVIDIA Reflex 2 Frame Warp (experimental)",
+    "folder": "dlss",
+    "url": "https://github.com/skuza-oss/vodka-runtimes/releases/download/latewarp-310.7",
+    "items": [
+      {
+        "name": "nvngx_latewarp.dll",
+        "entry": "",
+        "sha": "4cd075c1602458f731480db39c8c84965fb15c36e77c5ecc3304a6c199a893d2"
+      }
+    ]
+  }
+]

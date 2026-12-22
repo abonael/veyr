@@ -1,0 +1,80 @@
+Veyr 0.9.8 • Windows x64 • Release candidate
+فك الضغط كاملًا في مجلد جديد تقدر تكتب فيه. افتح Veyr.exe من هذا المجلد.
+اختر العربية ثم التالي. تحقّق من المكتبات قبل الدخول إلى الرئيسية.
+إذا كانت المتطلبات الأساسية جاهزة، تقدر تختار التالي وتتجاوز الإضافات الاختيارية.
+اختر مجلد اللعبة إذا لم يكتشفه البرنامج. ملفات اللعبة غير مرفقة.
+ابدأ بنمط متوازن. لتشاهد عدادات شريط العنوان اختر وضع «نافذة».
+الوضع التلقائي يجهز القائمة بالكامل أول مرة ثم يعيد استخدام الكاش المتوافق. احتفظ بملف user/session.log.
+احتفظ بنسخة احتياطية من الحفظ. ظهرت مهلة عند إغلاق نافذة الاختبار.
+لا تنقل ملفات التشغيل إلى مجلد اللعبة. استخدم ملفات تعديل موثوقة فقط.
+
+Extract the complete folder before starting Veyr.exe. This portable test build uses
+a local browser app window (Microsoft Edge or Chrome) and the Veyr 0.8.9 game host.
+The Rust process serves the interface on the loopback address only. Close the app
+window to stop it. Browser data and settings live under user/. First-run language
+and completion are also kept in %LOCALAPPDATA%/Veyr/launcher.json.
+Use a writable folder and keep backups of saves. Windowed mode shows the caption.
+Only optional packages selected under Install need online downloads if core
+requirements are already present. WebView2 integration is not used in this build.
+No game files included. Unsigned test build. Not affiliated with Rockstar Games.
+GPL-3.0-or-later. See LICENSE and Veyr-0.9.8-source.zip for code and credits.
+Direct3D Agility and fonts have their own included licenses.
+The launcher minimizes itself when the game starts and comes back when it closes. The option is in Launcher.
+
+Shader history is shared across new installs under %LOCALAPPDATA%/Veyr/cache/d3d12-v1.
+A portable folder with existing history keeps it when there is no shared history.
+The Saved badge means a cache exists. New effects and driver changes can still
+require compilation. The Advanced panel uses the last logged memory sample
+from this folder, not live totals. VRAM is shown against the driver budget.
+
+عند توفر كاش LARP المحلي يقرأ Veyr الملفات المتطابقة فقط. اضغط زر LARP بجانب حالة الكاش لتعطيله.
+When a compatible LARP cache exists, Veyr checks it for missing pipeline keys.
+Use the LARP button beside Shader cache to disable reuse. No saves, mods or
+settings are imported. The fallback folder is read-only. The host validates
+the payload and the local driver can reject stale entries and compile again.
+
+Select Automatic for full first preparation and selective reuse on later runs.
+After a completed session, keep user/session.log and the cache intact. If the
+renderer, game, GPU driver or graphics profile changes, full preparation may
+run again. Full preload always walks the catalog without clearing disk caches.
+The 0.8.9 host is retained to preserve its cache identity.
+
+Saves and mods
+Open Saves to run setup again. Turn off Load mods at launch to compare stutter.
+Saves detects supported local LARP-style data folders. Choose folder can open
+a previous Veyr folder, a launcher data root, or the saves folder. Copying
+only adds missing compatible story slots for the default player. Profiles, controls
+and settings stay separate. Close all game instances before importing.
+Ray Reconstruction and experimental Reflex 2 Frame Warp are optional on RTX.
+Installing the libraries does not automatically activate either feature.
+Use F10 in the game for supported controls. Only install trusted mods.
+
+Importing story progress
+Choose the source by mission name in Saves. A SIXM slot with matching SARC
+display name is copied as a native story slot. Existing native slots win.
+If a previous Veyr folder contains only the SIXM version of that slot,
+the launcher also repairs it at Play. No personal saves ship in this archive.
+Automatic memory mode lowers cache limits on 16 GB PCs. If something goes wrong,
+user/launcher.log and user/session.log show what happened.
+
+للتحديث، فك الضغط في مجلد جديد ثم افتح الحفظ واختر المصدر حسب اسم المهمة. إذا ظهر أكثر من مصدر لنفس رقم الخانة، استورد المهمة المطلوبة أولًا. لا تستبدل النسخة أي خانة موجودة.
+
+Veyr 0.9.1 / 22 December 2026
+Use a new folder. On an upgrade, local FSR and DLSS files in the old Desktop
+Builds/Veyr installation are reused only after SHA-256 verification. Use Install
+for missing runtimes. Choose Recommended once to replace a previously saved Off.
+Base FPS is the game's render rate. Green FG FPS includes generated frames.
+Dashes mean no measured uplift. FSR 2x needs an active supported upscaler.
+PS5 Pro is a Veyr graphics profile. It uses the Series S path below 24 GB RAM
+or 12 GB VRAM and Series X otherwise. The profile does not emulate PlayStation.
+The initial preparation queues known pipelines before play. Compatible disk entries
+can be reused. Memory limits may evict resident objects and new scenes can
+still require additional work. Do not delete the cache when upgrading.
+Display-aware recommendation adapted from larp-more-better 0.8.1 pacing.rs.
+See LMB-CREDITS.md for the original project's contributors and lineage.
+
+
+Many interface translations: VODKA launcher by skuza-oss and contributors,
+https://github.com/skuza-oss/vodka, GPL-3.0-or-later. Veyr is not affiliated with VODKA.
+DLSS frame generation on RTX 20, 30 and 40 uses Universal MFG-Unlocker by dashdogy,
+downloaded on request from its own releases page and checked by SHA-256.

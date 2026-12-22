@@ -1,0 +1,5 @@
+Veyr Host fork | 20 December 2026
+Based on user-provided VODKA 0.8.1, GPL-3.0-or-later. Upstream authors and licenses retained.
+Changed Rust target, CLI, title, Windows shader progress and compact HUD.
+Windows build: cargo +stable build --locked --release -p larp --bin veyr-host --target x86_64-pc-windows-msvc
+Upstream launcher and distribution scripts are references, not part of the Veyr build.

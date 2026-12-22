@@ -1,0 +1,34 @@
+name: Bug or performance problem
+description: Crashes, stutter, low frame rate or a launcher fault
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes: {label: Veyr version, placeholder: 0.9.8}
+    validations: {required: true}
+  - type: input
+    id: pc
+    attributes: {label: "GPU, VRAM, CPU and RAM", placeholder: "RTX 3060 Ti 8 GB, i7-12700F, 16 GB"}
+    validations: {required: true}
+  - type: input
+    id: driver
+    attributes: {label: GPU driver version}
+  - type: input
+    id: settings
+    attributes: {label: Settings, description: The line above the Play button, placeholder: "Balanced, Series S, DLSS, DLSS 3x"}
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes: {label: What happened, description: "What you did, what you expected and what you got"}
+    validations: {required: true}
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Attach user/session.log and user/launcher.log. They can contain your Windows user name in folder paths, so check them first.
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Before you send
+      options:
+        - {label: I am not asking for game files or attaching any, required: true}

@@ -1,0 +1,21 @@
+1 ICON "../src/veyr.ico"
+1 VERSIONINFO
+FILEVERSION 0,9,8,0
+PRODUCTVERSION 0,9,8,0
+FILEOS 0x40004
+FILETYPE 1
+{
+ BLOCK "StringFileInfo"
+ {
+  BLOCK "040904B0"
+  {
+   VALUE "FileDescription", "Veyr"
+   VALUE "ProductName", "Veyr"
+   VALUE "FileVersion", "0.9.8"
+   VALUE "ProductVersion", "0.9.8"
+   VALUE "OriginalFilename", "Veyr.exe"
+   VALUE "LegalCopyright", "GPL-3.0-or-later"
+  }
+ }
+ BLOCK "VarFileInfo" { VALUE "Translation", 0x409, 1200 }
+}
