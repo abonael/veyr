@@ -9,13 +9,16 @@
   <a href="README.ar.md">العربية</a>
 </p>
 
-Veyr runs your own Xbox Series copy of Americas on a Windows PC. It pairs a game host, forked from [VODKA](https://github.com/skuza-oss/vodka), with its own launcher that picks settings for your graphics card, installs what it needs and shows what caused each stutter.
+Veyr runs your own Xbox Series copy of Americas on a Windows PC. It pairs a game host, with its own launcher that picks settings for your graphics card, installs what it needs and shows what caused each stutter.
 
 > [!IMPORTANT]
-> **No game files are included.** You need your own copy with `game_scarlett_master.exe`. Veyr is a fan project and is not affiliated with Rockstar Games, Take-Two, Microsoft, Sony or NVIDIA. This is a release candidate, so back up your saves.
+> **No game files are included.** You need your own copy with `game_scarlett_master.exe`. Veyr is a fan project, This is a release candidate, so back up your saves.
+
+**Disclaimer:** I disclaim all responsibility for any content displayed in the game, including anything that may be considered sinful. I do not endorse or condone such content. **Use at your own responsibility.**
 
 ## Features
 
+- Mods Supported using 'larp' layers
 - DLSS and FSR upscaling, with DLSS, FSR and XeSS frame generation
 - DLSS frame generation on every GeForce RTX series, from RTX 20 to RTX 50
 - Series S, Series X and PS5 Pro quality profiles
@@ -80,7 +83,7 @@ Only the RTX 3060 Ti has been measured so far. These are full play sessions read
 |---|---|---|---|:---:|:---:|:---:|
 | 0.9.1 | FSR 2× | 120 | about 1 min | 34 | 24 to 38 | 14 |
 | 0.9.5 | DLSS 3× | Auto (30) | about 4 min | 30 | 20 to 30 | 23 |
-| 0.9.8 | DLSS 4× | 240 | about 26 min | 25 | 2 to 37 | 751 |
+| 0.9.8 | DLSS 4× | 240 | ≈16 min | 25 | 25 to 37 | 751 |
 
 The 0.9.8 session ran without a useful limit and spent several minutes in very dense areas, where the frame rate fell to between 12 and 20. Whether version 0.9.8 itself is slower is still being checked. On this card, use the Auto limit with 2× or 3×.
 
@@ -156,5 +159,3 @@ Run `Build.cmd` on Windows with Rust, the Visual C++ tools and the Windows SDK. 
 ## Credits and licence
 
 Veyr is free software under [GPL-3.0-or-later](LICENSE). It builds on VODKA, larp-frontier, larp-more-better and PengVIn. See [CREDITS.md](CREDITS.md) and the [changelog](CHANGELOG.md).
-
-Grand Theft Auto is a trademark of Take-Two Interactive. All other names belong to their owners.
