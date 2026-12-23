@@ -1,10 +1,10 @@
-Veyr 0.9.8 • Windows x64 • Release candidate
+Veyr 0.9.10 • Windows x64 • Release candidate
 فك الضغط كاملًا في مجلد جديد تقدر تكتب فيه. افتح Veyr.exe من هذا المجلد.
 اختر العربية ثم التالي. تحقّق من المكتبات قبل الدخول إلى الرئيسية.
 إذا كانت المتطلبات الأساسية جاهزة، تقدر تختار التالي وتتجاوز الإضافات الاختيارية.
 اختر مجلد اللعبة إذا لم يكتشفه البرنامج. ملفات اللعبة غير مرفقة.
 ابدأ بنمط متوازن. لتشاهد عدادات شريط العنوان اختر وضع «نافذة».
-الوضع التلقائي يجهز القائمة بالكامل أول مرة ثم يعيد استخدام الكاش المتوافق. احتفظ بملف user/session.log.
+الوضع التلقائي يجهز الشيدرات الأهم أولًا ثم يكمل الباقي أثناء اللعب، ويعيد استخدام الكاش بعدها. احتفظ بملف user/session.log.
 احتفظ بنسخة احتياطية من الحفظ. ظهرت مهلة عند إغلاق نافذة الاختبار.
 لا تنقل ملفات التشغيل إلى مجلد اللعبة. استخدم ملفات تعديل موثوقة فقط.
 
@@ -16,8 +16,8 @@ and completion are also kept in %LOCALAPPDATA%/Veyr/launcher.json.
 Use a writable folder and keep backups of saves. Windowed mode shows the caption.
 Only optional packages selected under Install need online downloads if core
 requirements are already present. WebView2 integration is not used in this build.
-No game files included. Unsigned test build. Not affiliated with Rockstar Games.
-GPL-3.0-or-later. See LICENSE and Veyr-0.9.8-source.zip for code and credits.
+No game files included. Unsigned test build. A fan project, not affiliated with the makers of the game.
+GPL-3.0-or-later. See LICENSE and Veyr-0.9.10-source.zip for code and credits.
 Direct3D Agility and fonts have their own included licenses.
 The launcher minimizes itself when the game starts and comes back when it closes. The option is in Launcher.
 
@@ -33,10 +33,9 @@ Use the LARP button beside Shader cache to disable reuse. No saves, mods or
 settings are imported. The fallback folder is read-only. The host validates
 the payload and the local driver can reject stale entries and compile again.
 
-Select Automatic for full first preparation and selective reuse on later runs.
-After a completed session, keep user/session.log and the cache intact. If the
-renderer, game, GPU driver or graphics profile changes, full preparation may
-run again. Full preload always walks the catalog without clearing disk caches.
+Automatic prepares the shaders the game draws first, then the rest behind the
+game at low priority. Later runs reuse the cache. Full preload walks the whole
+list before play. After a session, keep user/session.log and the cache intact.
 The 0.8.9 host is retained to preserve its cache identity.
 
 Saves and mods

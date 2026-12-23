@@ -44,36 +44,6 @@
   "zh-CN": "驱动会尽可能晚地开始每一帧，让你的操作更快显示。",
   "zh-TW": "驅動程式會盡可能晚地開始每一格，讓你的操作更快顯示。"
  },
- "Reduce hitches": {
-  "ar": "تقليل التقطيع",
-  "fr": "Réduire les saccades",
-  "es": "Reducir tirones",
-  "de": "Ruckler verringern",
-  "it": "Riduci gli scatti",
-  "pt-BR": "Reduzir travadas",
-  "pl": "Ogranicz przycięcia",
-  "ru": "Меньше рывков",
-  "tr": "Takılmaları azalt",
-  "ja": "カクつきを減らす",
-  "ko": "끊김 줄이기",
-  "zh-CN": "减少卡顿",
-  "zh-TW": "減少卡頓"
- },
- "Runs draw commands on the game’s own threads. If FPS drops, turn it off and compare the last session.": {
-  "ar": "ينفّذ أوامر الرسم على خيوط اللعبة نفسها. إذا نزلت الإطارات، أطفئه وقارن بآخر جلسة.",
-  "fr": "Exécute les commandes de rendu sur les threads du jeu. Si les FPS baissent, désactivez l’option et comparez la dernière session.",
-  "es": "Ejecuta las órdenes de dibujo en los hilos del propio juego. Si bajan los FPS, desactívalo y compara la última sesión.",
-  "de": "Führt Zeichenbefehle in den Threads des Spiels aus. Sinken die FPS, schalte es aus und vergleiche die letzte Sitzung.",
-  "it": "Esegue i comandi di disegno sui thread del gioco. Se gli FPS calano, disattivalo e confronta l’ultima sessione.",
-  "pt-BR": "Executa os comandos de desenho nas threads do próprio jogo. Se os FPS caírem, desative e compare a última sessão.",
-  "pl": "Wykonuje polecenia rysowania w wątkach gry. Jeśli FPS spadnie, wyłącz tę opcję i porównaj ostatnią sesję.",
-  "ru": "Выполняет команды отрисовки в потоках самой игры. Если FPS упадёт, отключите и сравните последний сеанс.",
-  "tr": "Çizim komutlarını oyunun kendi iş parçacıklarında çalıştırır. FPS düşerse kapatın ve son oturumla karşılaştırın.",
-  "ja": "描画コマンドをゲーム自身のスレッドで実行します。FPSが下がる場合はオフにして、前回のセッションと比べてください。",
-  "ko": "그리기 명령을 게임 자체 스레드에서 실행합니다. FPS가 떨어지면 끄고 마지막 세션과 비교하세요.",
-  "zh-CN": "在游戏自身的线程上执行绘制命令。如果帧率下降，请关闭并对比上次游戏记录。",
-  "zh-TW": "在遊戲自身的執行緒上執行繪製命令。如果 FPS 下降，請關閉並比較上次遊玩記錄。"
- },
  "Ease background work when frames slow": {
   "ar": "تخفيف عمل الخلفية عند بطء الإطارات",
   "fr": "Alléger les tâches de fond si les images ralentissent",
@@ -134,20 +104,20 @@
   "zh-CN": "使用更小的缓存。建议 16 GB 内存的电脑开启。",
   "zh-TW": "使用較小的快取。建議 16 GB 記憶體的電腦開啟。"
  },
- "Auto reuses the finished cache. Full prepares every shader again, which takes minutes and more memory.": {
-  "ar": "التلقائي يعيد استخدام الكاش الجاهز. الكامل يجهز كل الشيدرات من جديد، ويأخذ دقائق وذاكرة أكثر.",
-  "fr": "Auto réutilise le cache terminé. Complet reprépare tous les shaders, ce qui prend quelques minutes et plus de mémoire.",
-  "es": "Auto reutiliza la caché terminada. Completo vuelve a preparar todos los shaders: tarda minutos y usa más memoria.",
-  "de": "Auto nutzt den fertigen Cache erneut. Vollständig bereitet alle Shader neu vor, das dauert Minuten und braucht mehr Speicher.",
-  "it": "Auto riusa la cache già pronta. Completa prepara di nuovo tutti gli shader: richiede minuti e più memoria.",
-  "pt-BR": "Auto reutiliza o cache pronto. Completo prepara todos os shaders de novo, o que leva minutos e usa mais memória.",
-  "pl": "Auto używa gotowej pamięci podręcznej. Pełne przygotowuje wszystkie shadery od nowa, co trwa kilka minut i zużywa więcej pamięci.",
-  "ru": "«Авто» использует готовый кэш. «Полная» заново готовит все шейдеры: это занимает минуты и больше памяти.",
-  "tr": "Otomatik, hazır önbelleği yeniden kullanır. Tam, tüm gölgelendiricileri baştan hazırlar; dakikalar sürer ve daha çok bellek kullanır.",
-  "ja": "自動は完成済みキャッシュを再利用します。完全はすべてのシェーダーを準備し直すため、数分かかりメモリも多く使います。",
-  "ko": "자동은 완성된 캐시를 재사용합니다. 전체는 모든 셰이더를 다시 준비하며 몇 분이 걸리고 메모리를 더 씁니다.",
-  "zh-CN": "自动会重复使用已完成的缓存。完整会重新准备所有着色器，需要几分钟并占用更多内存。",
-  "zh-TW": "自動會重複使用已完成的快取。完整會重新準備所有著色器，需要幾分鐘並占用更多記憶體。"
+ "Auto prepares the shaders the game really uses. Full prepares every variant, which takes far longer and more memory.": {
+  "ar": "التلقائي يجهّز الشيدرات اللي تستخدمها اللعبة فعلًا. الكامل يجهّز كل النسخ، ويأخذ وقتًا أطول بكثير وذاكرة أكثر.",
+  "fr": "Auto prépare les shaders réellement utilisés par le jeu. Complet prépare toutes les variantes : bien plus long et plus gourmand en mémoire.",
+  "es": "Auto prepara los shaders que el juego usa de verdad. Completo prepara todas las variantes: tarda mucho más y usa más memoria.",
+  "de": "Auto bereitet die Shader vor, die das Spiel wirklich nutzt. Vollständig bereitet alle Varianten vor, das dauert viel länger und braucht mehr Speicher.",
+  "it": "Auto prepara gli shader che il gioco usa davvero. Completa prepara tutte le varianti: richiede molto più tempo e memoria.",
+  "pt-BR": "Auto prepara os shaders que o jogo realmente usa. Completo prepara todas as variantes, o que leva muito mais tempo e memória.",
+  "pl": "Auto przygotowuje shadery, których gra naprawdę używa. Pełne przygotowuje wszystkie warianty, co trwa znacznie dłużej i zużywa więcej pamięci.",
+  "ru": "«Авто» готовит шейдеры, которые игра действительно использует. «Полная» готовит все варианты: это намного дольше и требует больше памяти.",
+  "tr": "Otomatik, oyunun gerçekten kullandığı gölgelendiricileri hazırlar. Tam, tüm varyantları hazırlar; çok daha uzun sürer ve daha çok bellek kullanır.",
+  "ja": "自動はゲームが実際に使うシェーダーを準備します。完全はすべてのバリエーションを準備するため、はるかに時間がかかりメモリも多く使います。",
+  "ko": "자동은 게임이 실제로 쓰는 셰이더를 준비합니다. 전체는 모든 변형을 준비하므로 훨씬 오래 걸리고 메모리를 더 씁니다.",
+  "zh-CN": "自动会准备游戏实际使用的着色器。完整会准备所有变体，耗时长得多，也占用更多内存。",
+  "zh-TW": "自動會準備遊戲實際使用的著色器。完整會準備所有變體，耗時長得多，也占用更多記憶體。"
  },
  "Reuse the LARP shader cache": {
   "ar": "الاستفادة من كاش شيدرات LARP",

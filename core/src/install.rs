@@ -193,6 +193,8 @@ fn stage(pkg: &Value, stop: &Stop, tx: &mpsc::Sender<Value>, tmp: &Path) -> Resu
         }
         let name = item["name"].as_str().unwrap();
         let output = tmp.join(name);
+        // Some packages keep their files in folders of their own.
+        fs::create_dir_all(output.parent().unwrap())?;
         if matches_file(&dest.join(name), item) {
             continue;
         }
@@ -225,7 +227,9 @@ fn stage(pkg: &Value, stop: &Stop, tx: &mpsc::Sender<Value>, tmp: &Path) -> Resu
         let name = i["name"].as_str().unwrap();
         let f = tmp.join(name);
         if f.exists() {
-            fs::rename(f, dest.join(name))?
+            let to = dest.join(name);
+            fs::create_dir_all(to.parent().unwrap())?;
+            fs::rename(f, to)?
         }
     }
     if ready(pkg) {

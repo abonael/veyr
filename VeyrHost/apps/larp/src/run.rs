@@ -342,6 +342,10 @@ pub fn run(
     crate::hooks::speech(&hash, image.base());
     crate::hooks::video_planes(&hash, image.base());
     crate::heap_events::heap_events(&hash, image.base());
+    // SAFETY: the mapped image for this hash, before the title runs.
+    unsafe { larp_hle::joinwake::install(&hash, image.base(), image.info().size_of_image as usize, None) };
+    // After every hook that compares the lock's or the queue's first bytes.
+    crate::spinfix::install(&hash, image.base());
     let late = LateDlls {
         host: resolver.host.clone(),
         title_dir: title_dir.to_owned(),

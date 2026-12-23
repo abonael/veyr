@@ -18,6 +18,7 @@ mod rain;
 mod record_room;
 mod run;
 mod shader;
+mod spinfix;
 mod subrender;
 mod shader_manifest;
 mod translate;

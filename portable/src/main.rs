@@ -286,9 +286,10 @@ fn run(test: bool) -> Result<()> {
   for(const gpu of ['RTX 2070','RTX 3060 Ti','RTX 4070','RTX 5070']){
    pc={vendor:4318,gpu:'NVIDIA GeForce '+gpu,cpu:'Test CPU',ram:16,vram:8,threads:20,base:30,base2:30};
    installed=full;cfg.scale='dlss';cfg.fg='4x';render();check(gpu,frameNow()==='4x');
-   installed={...full,mfg:false};render();check(gpu+' locked',frameNow()===({20:'fsr',30:'fsr',40:'2x',50:'4x'})[series()]);
+   installed={...full,mfg:false,int8:false};render();check(gpu+' locked',frameNow()===({20:'fsr',30:'fsr',40:'2x',50:'4x'})[series()]);
+   installed={...full,mfg:false};render();check(gpu+' int8',frameNow()===({20:'4x',30:'4x',40:'2x',50:'4x'})[series()]);
   }
-  installed=full;tune(true);check('tune',cfg.cap==='auto'&&cfg.smooth===true&&cfg.scale==='dlss');
+  installed=full;tune(true);check('tune',cfg.cap==='auto'&&cfg.scale==='dlss');
   set('series','Pro');check('pro',cfg.series==='Pro');set('cap','240');check('cap',cap()===240);
   set('textures','Low');check('custom',cfg.preset==='Custom');
   [pc,installed,cfg]=keep;const own=cfg.lang;

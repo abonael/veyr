@@ -58,6 +58,8 @@ pub struct Installed {
     pub fsr: bool,
     pub xess: bool,
     pub unlocker: bool,
+    /// The INT8 package, which has a frame generator of its own.
+    pub int8: bool,
 }
 
 /// What generates frames in this run.
@@ -68,12 +70,15 @@ pub struct FramePlan {
     /// Load the frame-generation unlocker, which RTX 20/30 need for any DLSS
     /// rate and RTX 40 for 3x and 4x.
     pub unlocker: bool,
+    /// RTX 20/30 with the INT8 package: it generates the frames. It and the
+    /// unlocker both hook NGX and crash together, so never both.
+    pub int8: bool,
 }
 
 /// The generator and multiplier that will really run. Missing packages fall
 /// back to a generator that is there, never to a rate that is not.
 pub fn frame_plan(asked: &str, gpu: &str, upscaler: bool, have: Installed) -> FramePlan {
-    let plan = |maker, rate| FramePlan { maker, rate, unlocker: false };
+    let plan = |maker, rate| FramePlan { maker, rate, unlocker: false, int8: false };
     if !upscaler || !matches!(asked, "fsr" | "xess" | "2x" | "3x" | "4x") {
         return plan("fsr", "off");
     }
@@ -90,7 +95,8 @@ pub fn frame_plan(asked: &str, gpu: &str, upscaler: bool, have: Installed) -> Fr
         match series {
             50 => return plan("dlss", rate),
             40 if rate == "2x" => return plan("dlss", rate),
-            _ if have.unlocker => return FramePlan { maker: "dlss", rate, unlocker: true },
+            20 | 30 if have.int8 => return FramePlan { maker: "dlss", rate, unlocker: false, int8: true },
+            _ if have.unlocker => return FramePlan { maker: "dlss", rate, unlocker: true, int8: false },
             40 => return plan("dlss", "2x"),
             _ => {}
         }
@@ -204,7 +210,6 @@ pub struct Session {
     pub other: u32,
     /// Least free Windows commit during play, in MB.
     pub free_mb: Option<u64>,
-    pub smooth: bool,
 }
 
 fn number(line: &str, key: &str) -> Option<f32> {
@@ -224,19 +229,25 @@ pub fn session(log: &str) -> Session {
     let mut s = Session::default();
     let mut p99 = 0.0;
     let mut playing = false;
+    // The usual frame time of the last report, in ms.
+    let mut usual = 0.0;
     for raw in log.lines() {
         let line = plain(raw);
-        if line.starts_with("Veyr launch request:") {
-            s.smooth = line.split_whitespace().any(|w| w == "smooth=on");
-        } else if line.contains("times between presents over") {
+        if line.contains("times between presents over") {
             p99 = number(&line, "99th ").unwrap_or(0.0);
         } else if let Some((_, row)) = line.split_once("larp_gpu::host: ") {
             if row.starts_with("hitch:") {
                 if number(row, "draws=").unwrap_or(0.0) < WORLD {
                     continue;
                 }
-                s.hitches += 1;
+                // The host notes every frame over about 65 ms. At 17 FPS that
+                // is nearly all of them: slow, but even. A hitch stands out
+                // from the frames around it.
                 let dt = number(row, "dt_ms=").unwrap_or(0.0);
+                if dt < usual * 1.6 {
+                    continue;
+                }
+                s.hitches += 1;
                 let shaders = number(row, "pso_wait_ms=").unwrap_or(0.0);
                 let lists = number(row, "thin_wait_ms=").unwrap_or(0.0);
                 if shaders >= dt * 0.4 {
@@ -253,6 +264,7 @@ pub fn session(log: &str) -> Session {
                     .unwrap_or(0.0);
                 playing = draws >= WORLD;
                 if let (true, Ok(fps)) = (playing, fps.trim().parse::<f32>()) {
+                    usual = if fps >= 1.0 { 1000.0 / fps } else { 0.0 };
                     if fps.is_finite() && s.fps.len() < 4096 {
                         s.fps.push(fps);
                         s.p99_ms = s.p99_ms.max(p99);
@@ -272,7 +284,7 @@ pub fn session(log: &str) -> Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: Installed = Installed { streamline: true, fsr: true, xess: true, unlocker: true };
+    const ALL: Installed = Installed { streamline: true, fsr: true, xess: true, unlocker: true, int8: false };
 
     #[test]
     fn colours_are_removed() {
@@ -327,6 +339,16 @@ mod tests {
         assert_eq!(frame_plan("4x", "RTX 5090", false, ALL).rate, "off");
     }
     #[test]
+    fn int8_replaces_the_unlocker_on_rtx_20_and_30_only() {
+        let have = Installed { int8: true, ..ALL };
+        for gpu in ["NVIDIA GeForce RTX 2070", "NVIDIA GeForce RTX 3060 Ti"] {
+            let p = frame_plan("3x", gpu, true, have);
+            assert_eq!((p.maker, p.rate, p.unlocker, p.int8), ("dlss", "3x", false, true));
+        }
+        let p = frame_plan("3x", "NVIDIA GeForce RTX 4070", true, have);
+        assert!(p.unlocker && !p.int8);
+    }
+    #[test]
     fn pro_profile_round_trip() {
         let ini = "# help\r\nreflection_quality = default\r\nwater_quality = ultra\r\nframe_rate = default\r\n";
         let on = pro_settings(ini, true);
@@ -355,9 +377,16 @@ mod tests {
     }
     #[test]
     fn hitch_causes() {
-        let log = "Veyr launch request: smooth=on\nx larp_gpu::host: hitch: dt_ms=100 thin_wait_ms=80 pso_wait_ms=0.0 draws=900\nx larp_gpu::host: hitch: dt_ms=100 thin_wait_ms=60 pso_wait_ms=60 draws=900\nx larp_gpu::host: hitch: dt_ms=100 thin_wait_ms=0 pso_wait_ms=0 draws=4";
+        let log = "x larp_gpu::host: hitch: dt_ms=100 thin_wait_ms=80 pso_wait_ms=0.0 draws=900\nx larp_gpu::host: hitch: dt_ms=100 thin_wait_ms=60 pso_wait_ms=60 draws=900\nx larp_gpu::host: hitch: dt_ms=100 thin_wait_ms=0 pso_wait_ms=0 draws=4";
         let s = session(log);
-        assert_eq!((s.hitches, s.lists, s.shaders, s.other, s.smooth), (2, 1, 1, 0, true));
+        assert_eq!((s.hitches, s.lists, s.shaders, s.other), (2, 1, 1, 0));
+    }
+    #[test]
+    fn slow_even_frames_are_not_hitches() {
+        let row = |dt| format!("x larp_gpu::host: hitch: dt_ms={dt} draws=900\n");
+        let report = "x larp_gpu::host: 15.0 fps, 66.7 ms/frame (9.0 ms preparing), 900 draws/frame\n";
+        let log = format!("{report}{}{}{}", row(68), row(70), row(180));
+        assert_eq!(session(&log).hitches, 1);
     }
     /// VEYR_QA_LOG: a session.log to print a summary of.
     #[test]

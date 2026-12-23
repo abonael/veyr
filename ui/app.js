@@ -36,7 +36,8 @@ const upscaler=()=>{const s=cfg.scale;return s&&s!=='off'&&installed[s]&&(s!=='d
 const isDlss=v=>/^[234]x$/.test(v);
 const unlock=v=>isDlss(v)&&(series()===20||series()===30||series()===40&&v!=='2x');
 /** Packages a frame-generation choice still needs. */
-const lacks=v=>(isDlss(v)?['streamline',...(unlock(v)?['mfg']:[])]:v==='off'?[]:[v]).filter(id=>!installed[id]);
+const int8=()=>installed.int8&&cfg.int8!==false&&(series()===20||series()===30);
+const lacks=v=>(isDlss(v)?['streamline',...(unlock(v)&&!int8()?['mfg']:[])]:v==='off'?[]:[v]).filter(id=>!installed[id]);
 function frameNow(){
  const a=cfg.fg||'off';if(a==='off'||upscaler()==='off')return 'off';
  if(a==='xess'&&installed.xess)return a;
@@ -47,9 +48,9 @@ function frameNow(){
 const frameName=v=>v==='off'?T('Off'):iso(isDlss(v)?'DLSS\u00a0'+v[0]+'×':v==='fsr'?'FSR\u00a02×':'XeSS\u00a02×');
 const times=v=>v==='off'?1:isDlss(v)?+v[0]:2;
 const autoCap=()=>(frameNow()==='off'?pc.base:pc.base2)||40,cap=()=>cfg.cap==='auto'?autoCap():+cfg.cap||60;
-const libs={host:'Veyr Host',agility:'Direct3D 12 Agility SDK',vc:'Visual C++ x64',dlss:'NVIDIA DLSS',fsr:'AMD FidelityFX',xess:'Intel XeSS 3.0.2',streamline:'NVIDIA Streamline',mfg:'Universal MFG-Unlocker 1.7.3',rr:'DLSS Ray Reconstruction',warp:'Reflex 2 Frame Warp',sdl:'SDL 3'};
+const libs={host:'Veyr Host',agility:'Direct3D 12 Agility SDK',vc:'Visual C++ x64',dlss:'NVIDIA DLSS',fsr:'AMD FidelityFX',xess:'Intel XeSS 3.0.2',streamline:'NVIDIA Streamline',mfg:'Universal MFG-Unlocker 1.7.3',int8:'DLSS INT8 Accelerator 0.4.3',rr:'DLSS Ray Reconstruction',warp:'Reflex 2 Frame Warp',sdl:'SDL 3'};
 const required=['host','agility','vc'];
-const fits=id=>required.includes(id)||installed[id]||['fsr','xess','sdl'].includes(id)||rtx()&&(id!=='mfg'||series()<50);
+const fits=id=>required.includes(id)||installed[id]||['fsr','xess','sdl'].includes(id)||rtx()&&(id!=='mfg'||series()<50)&&(id!=='int8'||series()===20||series()===30);
 const suited=()=>[...required,...(rtx()?['dlss','streamline',...(series()<50?['mfg']:[])]:[]),'fsr','sdl'];
 
 /* ---- Presets ---- */
@@ -66,7 +67,7 @@ function applyPreset(){
 const modest=()=>/GTX/i.test(pc.gpu)||pc.vram<=6||pc.threads<8;
 function tune(quiet){
  if(cfg.preset==='Custom')remember();
- Object.assign(cfg,{series:!modest()&&pc.vram>=12&&pc.ram>=24&&pc.threads>=12?'X':'S',preset:pc.vram<8||modest()?'Performance':'Balanced',reflex:nvidia()?'on':'off',pacing:true,smooth:true,hud:cfg.hud??true,memory:'auto',cap:'auto'});
+ Object.assign(cfg,{series:!modest()&&pc.vram>=12&&pc.ram>=24&&pc.threads>=12?'X':'S',preset:pc.vram<8||modest()?'Performance':'Balanced',reflex:nvidia()?'on':'off',pacing:true,hud:cfg.hud??true,memory:'auto',cap:'auto'});
  applyPreset();
  cfg.fg=modest()||pc.vram<8||pc.ram<16?'off':rtx()&&installed.dlss&&!lacks('2x').length?'2x':installed.fsr?'fsr':installed.xess?'xess':'off';
  save();if(!quiet)notify(T('Recommended settings applied.'))
@@ -197,7 +198,7 @@ function settings(pane){
  else all[sub.Settings](pane);
  const r=info&&$('row-'+info);if(r&&!r.hidden)r.onpointerenter();else if(sub.Settings==='Graphics'&&!find)about(cfg.preset);else pane.querySelector('.row:not([hidden])')?.onpointerenter()
 }
-const tuned=()=>cfg.smooth!==false&&cfg.memory!=='standard'&&(cfg.cap==='auto'||+cfg.cap<=autoCap())&&frameNow()===cfg.fg;
+const tuned=()=>cfg.memory!=='standard'&&(cfg.cap==='auto'||+cfg.cap<=autoCap())&&frameNow()===cfg.fg;
 const about=id=>{const l=looks.find(x=>x[0]===id);explain('',l[1](),l[2]());info=''};
 /** The values a preset would write, without choosing it. */
 function preview(id){const keep=structuredClone(cfg);cfg.preset=id;applyPreset();const v=cfg;cfg=keep;return v}
@@ -218,6 +219,7 @@ function graphics(root){
  const s=series(),noUp=upscaler()==='off';
  picker(b,'fg',T('Frame generation'),T('Adds extra frames for smoother motion.')+'\n'+(noUp?T('Only when Upscaler is set to DLSS, FSR or Auto.'):s&&s<50?T('Enables DLSS frame generation on RTX 20, 30 and 40 series cards.')+'\n'+T('Controls still respond at the base frame rate, so 3× and 4× feel best from 40 FPS up.'):T('Controls still respond at the base frame rate, so 3× and 4× feel best from 40 FPS up.')),['off','fsr','xess','2x','3x','4x'].map(v=>[v,frameName(v),isDlss(v)&&!s]),{off:noUp});
  const miss=noUp?[]:lacks(cfg.fg);if(miss.length)callout(b,isDlss(cfg.fg)&&s<50?T('RTX 20/30/40 needs Streamline and MFG-Unlocker for DLSS Frame Generation. Until they\'re installed, the game uses FSR.'):T('Install {0} to use this option.',libs[miss[0]]),T('Install {0}',list(miss.map(i=>libs[i]))),()=>installAll(miss));
+ if(installed.int8&&(s===20||s===30))toggle(b,'int8',T('DLSS INT8 acceleration'),T('Speeds up DLSS on RTX 20 and 30 series cards.'),cfg.int8!==false,v=>cfg.int8=v);
  picker(b,'cap',T('Frame rate limit'),T('A steady lower limit feels smoother than an unstable higher frame rate. 120 adds CPU load.'),[['auto',T('Auto')+' '+iso(`(${autoCap()})`)],...[...new Set([30,40,45,50,60,72,75,90,100,120,144,165,240,...(+cfg.cap?[+cfg.cap]:[])])].sort((x,y)=>x-y).map(n=>[String(n),iso(n+' FPS')])],{menu:true});
  picker(b,'reflex',T('NVIDIA Reflex'),T('The driver starts each frame as late as the card can take it, so your input shows sooner.'),[['off',T('Off')],['on',T('On')],['boost',T('On + Boost')]],{off:!nvidia()});
  b=section(root,T('Detail'));
@@ -231,11 +233,10 @@ function display(root){
 }
 function gameRows(root){
  let b=section(root,T('Performance'));
- toggle(b,'smooth',T('Reduce hitches'),T('Runs draw commands on the game’s own threads. If FPS drops, turn it off and compare the last session.'),cfg.smooth!==false,v=>cfg.smooth=v);
  toggle(b,'pacing',T('Ease background work when frames slow'),T('When a frame runs long, shader work in the background waits so the game can catch up.'),cfg.pacing!==false,v=>cfg.pacing=v);
  toggle(b,'memory',T('Save system memory'),T('Keeps smaller caches. Recommended with 16 GB of RAM.'),cfg.memory!=='standard',v=>cfg.memory=v?'auto':'standard');
  b=section(root,T('Shaders'));
- picker(b,'warm',T('Shader preparation'),T('Auto reuses the finished cache. Full prepares every shader again, which takes minutes and more memory.'),[['auto',T('Auto')],['full',T('Full')]],{value:cfg.forceFull?'full':'auto',fn:v=>set('forceFull',v==='full')});
+ picker(b,'warm',T('Shader preparation'),T('Auto prepares the shaders the game really uses. Full prepares every variant, which takes far longer and more memory.'),[['auto',T('Auto')],['full',T('Full')]],{value:cfg.forceFull?'full':'auto',fn:v=>set('forceFull',v==='full')});
  if(cache.compatible)toggle(b,'compat',T('Reuse the LARP shader cache'),T('Reads matching files from a LARP install on this PC. Nothing there is changed.'),cfg.compatibleCache!==false,v=>cfg.compatibleCache=v)
 }
 function launcherRows(root){
@@ -273,7 +274,7 @@ function runtimes(p){
  const a=$('actions'),need=suited().filter(i=>!installed[i]);btn(a,T('Import file…'),()=>post('import'),'','import').disabled=!!busy||game;if(need.length)btn(a,T('Install recommended'),()=>installAll(need),'main','all').disabled=!!busy||game;
  add(p,'p','soft',T('Downloads the components your GPU and settings need, such as DLSS or FSR Frame Generation, before you play.'));if(note)add(p,'div','note',note).role='status';
  const want=suited();for(const [title,ids] of [[T('Recommended for your GPU'),want],[T('Other downloads'),Object.keys(libs).filter(i=>!want.includes(i)&&fits(i))]]){if(!ids.length)continue;const s=section(p,title);
-  for(const id of ids){const r=add(s,'div','line'),i=add(r,'div'),what={mfg:T('Enables DLSS frame generation on RTX 20, 30 and 40 series cards.'),streamline:T('DLSS frame generation and NVIDIA Reflex.'),dlss:T('DLSS upscaling for GeForce RTX.'),fsr:T('FSR upscaling and 2× frame generation.'),host:installed.host?'':T('Extract the whole Veyr archive again.')}[id];const nm=add(i,'strong','',libs[id]);if(required.includes(id))star(nm);if(what)add(i,'small','',what);
+  for(const id of ids){const r=add(s,'div','line'),i=add(r,'div'),what={int8:T('Speeds up DLSS on RTX 20 and 30 series cards.'),mfg:T('Enables DLSS frame generation on RTX 20, 30 and 40 series cards.'),streamline:T('DLSS frame generation and NVIDIA Reflex.'),dlss:T('DLSS upscaling for GeForce RTX.'),fsr:T('FSR upscaling and 2× frame generation.'),host:installed.host?'':T('Extract the whole Veyr archive again.')}[id];const nm=add(i,'strong','',libs[id]);if(required.includes(id))star(nm);if(what)add(i,'small','',what);
    if(installed[id])add(r,'span','done',T('Verified'));else if(id===busy){const m=add(i,'small');m.append(task?iso(task.file)+' '+iso(`${task.step}/${task.count}`):T('Starting…'));add(add(i,'div','track'),'i').style.width=(task?(task.step-.5)/task.count*100:4)+'%';btn(r,T('Cancel'),()=>{queue=[];post('cancel')},'','cancel')}else if(id!=='host')btn(r,T('Install'),()=>installAll([id]),'','i-'+id).disabled=!!busy||game}}
 }
 let analysis='',score='';

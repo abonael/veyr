@@ -117,14 +117,16 @@ fn detect() -> Value {
     } else {
         0
     };
-    let ceiling = if ram >> 20 <= 16 && vram <= 8 {
+    let threads = thread::available_parallelism().map_or(1, |n| n.get());
+    // The processor sets the pace: a Ryzen 5 3600 stays under 30 in the city.
+    let ceiling = if threads <= 12 && vram <= 8 || ram >> 20 <= 16 && vram <= 6 {
         30
     } else if ram >> 20 <= 16 || vram <= 8 {
         40
     } else {
         60
     };
-    json!({"driver":driver,"hz":hz,"base":recommended_base(hz,1,ceiling),"base2":recommended_base(hz,2,ceiling),"vendor":vendor,"gpu":gpu,"vram":vram,"ram":ram>>20,"cpu":cpu.trim_matches('\0').trim(),"threads":thread::available_parallelism().map_or(1,|n|n.get())})
+    json!({"driver":driver,"hz":hz,"base":recommended_base(hz,1,ceiling),"base2":recommended_base(hz,2,ceiling),"vendor":vendor,"gpu":gpu,"vram":vram,"ram":ram>>20,"cpu":cpu.trim_matches('\0').trim(),"threads":threads})
 }
 fn graphics(c: &mut Command, profile: &Value, pc: &Value) {
     let nv = pc["vendor"] == 0x10de;
@@ -321,7 +323,7 @@ fn search(roots: Vec<PathBuf>, depth: usize, limit: std::time::Duration) -> Opti
         // Likely names first, so the usual places answer at once.
         next.sort_by_key(|p| {
             let n = p.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
-            !(n.contains("grand theft") || n.contains("gta") || n.contains("game"))
+            !n.contains("game")
         });
         level = next;
     }
@@ -329,19 +331,18 @@ fn search(roots: Vec<PathBuf>, depth: usize, limit: std::time::Duration) -> Opti
 }
 fn find_game() -> Option<PathBuf> {
     let drives = drives();
-    let names = ["Grand Theft Auto VI", "Grand Theft Auto 6", "GTA VI", "GTA 6", "GTAVI", "GTA6"];
-    let parents = ["", "Games", "Game", "XboxGames", "Downloads", "Program Files", r"Program Files\Rockstar Games", r"SteamLibrary\steamapps\common"];
+    let parents = ["Games", "Game", "XboxGames", "Downloads", "Program Files", r"SteamLibrary\steamapps\common"];
+    // Any folder one or two levels down in the usual places, whatever its name.
     drives
         .iter()
         .flat_map(|d| parents.iter().map(move |p| d.join(p)))
-        .flat_map(|p| names.iter().map(move |n| p.join(n)))
-        .find_map(|p| resolve(p.to_str()?))
+        .find_map(|p| search(vec![p], 2, std::time::Duration::from_secs(1)))
         .or_else(|| search(drives.clone(), 5, std::time::Duration::from_secs(10)))
 }
 #[test]
 fn search_finds_a_nested_game_and_ignores_incomplete_ones() {
     let root = std::env::temp_dir().join(format!("veyr-search-{}", std::process::id()));
-    let full = root.join("a/My GTA/game");
+    let full = root.join("a/My copy/game");
     fs::create_dir_all(&full).unwrap();
     fs::create_dir_all(root.join("b")).unwrap();
     fs::write(root.join("b").join(GAME), b"").unwrap();
@@ -448,7 +449,7 @@ fn last_session() -> Value {
     if s.fps.is_empty() {
         return Value::Null;
     }
-    json!({"fps":s.fps,"p99":s.p99_ms,"hitches":s.hitches,"lists":s.lists,"shaders":s.shaders,"other":s.other,"free":s.free_mb,"smooth":s.smooth})
+    json!({"fps":s.fps,"p99":s.p99_ms,"hitches":s.hitches,"lists":s.lists,"shaders":s.shaders,"other":s.other,"free":s.free_mb})
 }
 pub struct State {
     session: Value,
@@ -492,7 +493,7 @@ impl State {
             profile["setup"] = json!(false);
             profile["folder"] = json!(["C", "D", "E", "F"]
                 .into_iter()
-                .find_map(|drive| resolve(&format!(r"{drive}:\Games\Grand Theft Auto VI")))
+                .find_map(|drive| search(vec![PathBuf::from(format!(r"{drive}:\Games"))], 2, std::time::Duration::from_millis(300)))
                 .unwrap_or_default());
         }
         let (tx, channel) = mpsc::channel();
@@ -515,7 +516,7 @@ impl State {
         }
     }
     fn info(&self) -> Value {
-        json!({"event":"info","features":["xess","smooth","autocap","unlocker","cap240"],"session":self.session,"library":crate::library::summary(),"previous":self.previous,"shaderCache":crate::cache::summary(),"pc":self.pc,"settings":self.profile,"installed":self.installed,"testing":std::env::args().any(|a|a=="--ui-test"),"testpage":if testing(){std::env::args().nth(2)}else{None},"game":self.game.is_some(),"valid":resolve(self.profile["folder"].as_str().unwrap_or("")).is_some()})
+        json!({"event":"info","features":["xess","autocap","unlocker","cap240"],"session":self.session,"library":crate::library::summary(),"previous":self.previous,"shaderCache":crate::cache::summary(),"pc":self.pc,"settings":self.profile,"installed":self.installed,"testing":std::env::args().any(|a|a=="--ui-test"),"testpage":if testing(){std::env::args().nth(2)}else{None},"game":self.game.is_some(),"valid":resolve(self.profile["folder"].as_str().unwrap_or("")).is_some()})
     }
     pub fn handle(&mut self, v: Value, h: HWND) -> Option<Value> {
         let fail = |s: &str| Some(json!({"event":"error","message":s}));
@@ -747,12 +748,11 @@ impl State {
         if self.profile["disableMods"] == true {
             c.env("LARP_NO_MODS", "1");
         }
-        // Translate list calls on the game's own threads. Most measured hitches
-        // were waits for the translator threads (thin_wait_ms). Tequila 0.5.0
-        // made the same choice for the same reason.
-        let smooth = self.profile["smooth"] != false;
-        c.env("LARP_DEFER_LISTS", if smooth { "0" } else { "1" });
-        c.env("LARP_CARD_CLOCK", "1")
+        // Our own threads translate the game's draw commands. The other way
+        // round (an option until 0.9.8) left an RTX 3060 Ti half idle and cost
+        // about a quarter of the frame rate at 4,500 draws.
+        c.env("LARP_DEFER_LISTS", "1")
+            .env("LARP_CARD_CLOCK", "1")
             .env("LARP_OVERLAY_THEME", "veyr");
         crate::cache::configure(&mut c, &self.profile, &self.pc)?;
         let choice = |k: &str, opts: &[&str]| {
@@ -786,9 +786,15 @@ impl State {
                 fsr: self.installed["fsr"] == true,
                 xess: self.installed["xess"] == true,
                 unlocker: self.installed["mfg"] == true,
+                int8: self.installed["int8"] == true && self.profile["int8"] != false,
             },
         );
         let (maker, rate) = (frames.maker, frames.rate);
+        if frames.int8 {
+            c.env("LARP_DLSS_INT8", "auto-precision")
+                .env("LARP_DLSS_INT8_FG", "1")
+                .env("LARP_DLSS_INT8_DIR", root.join("dlss-int8"));
+        }
         if frames.unlocker {
             c.env("LARP_MFG_UNLOCKER", root.join("mfg/MFGUnlocker.dll"));
             // Veyr sets the rate itself: keep the unlocker's own first-run menu closed.
@@ -812,6 +818,10 @@ impl State {
                 c.env(format!("LARP_{key}"), root.join(dir));
             }
         }
+        // Up to 8 GB of unpacked game data on the disk, written during play. It gained nothing here.
+        c.env("LARP_DSTORAGE_STORE_ZLIB", "0");
+        // The same switch: background work waits, and short frames are held to the usual pace.
+        c.env("VEYR_SMOOTH", if self.profile["pacing"] == false { "0" } else { "1" });
         c.env(
             "VEYR_PACING",
             if self.profile["pacing"] == false {
@@ -840,7 +850,7 @@ impl State {
                 scale_ratio(self.profile["quality"].as_str().unwrap_or("quality")),
             );
         }
-        let plan = crate::cache::plan(&mut c, &self.pc, &folder, &self.profile);
+        let plan = crate::cache::plan(&mut c, &self.pc, &self.profile);
         // Keep one previous session for comparing hitches, even if the UI exits before the game.
         let log = Path::new("user/session.log");
         if log.is_file() {
@@ -855,7 +865,7 @@ impl State {
             scale_ratio(self.profile["quality"].as_str().unwrap_or("quality"))
         };
         let generator = if rate == "off" { "off" } else { maker };
-        writeln!(f, "Veyr launch request: resolution={res} upscaler={up} scale={ratio} generator={generator} rate={rate} base={base} smooth={}", if smooth { "on" } else { "off" })?;
+        writeln!(f, "Veyr launch request: resolution={res} upscaler={up} scale={ratio} generator={generator} rate={rate} base={base}")?;
         c.stdout(Stdio::from(f.try_clone()?)).stderr(Stdio::from(f));
         self.game = Some(c.spawn()?);
         Ok(())
@@ -1022,7 +1032,7 @@ mod tests {
     #[test]
     fn components() {
         let packages = install::packages();
-        assert_eq!(packages.len(), 9);
+        assert_eq!(packages.len(), 10);
         for name in ["rr", "warp"] {
             let pkg = packages.iter().find(|p| p["id"] == name).unwrap();
             assert_eq!(pkg["folder"], "dlss");
@@ -1053,7 +1063,7 @@ mod tests {
     #[ignore]
     fn session() {
         let mut state = State::new();
-        state.profile = json!({"folder":r"C:\Games\Grand Theft Auto VI","pacing":true,"scale":"off","fg":"off","resolution":"1920x1080","hud":true,"cap":"120","reflex":"on","series":"S","windowMode":"windowed","textures":"Medium","draw":80,"ped":70,"traffic":60});
+        state.profile = json!({"folder":std::env::var("VEYR_TEST_GAME").unwrap_or_default(),"pacing":true,"scale":"off","fg":"off","resolution":"1920x1080","hud":true,"cap":"120","reflex":"on","series":"S","windowMode":"windowed","textures":"Medium","draw":80,"ped":70,"traffic":60});
         state.profile["warm"] = json!(std::env::var("VEYR_TEST_WARM").unwrap_or_default());
         if std::env::var("VEYR_TEST_X").as_deref() == Ok("1") {
             state.profile["series"] = json!("X");
