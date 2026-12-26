@@ -6,6 +6,7 @@
   <a href="#options">Options</a> &nbsp;|&nbsp;
   <a href="docs/TROUBLESHOOTING.md">Troubleshooting</a> &nbsp;|&nbsp;
   <a href="README.ar.md">العربية</a>
+  <a href="https://discord.gg/fJkjUHHJBP">Discord</a>
 </p>
 
 Veyr runs your own copy of Americas on a Windows PC. It pairs a game host with its own launcher, which picks settings for your graphics card, installs what it needs and shows what caused each stutter.
