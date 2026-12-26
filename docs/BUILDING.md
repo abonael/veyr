@@ -25,7 +25,7 @@ Keep `VODKA_BUILD_ID` as it is in `Build.cmd` unless the shader pipeline changed
 | `core/` | Settings, launch rules, runtime downloads, saves and session reports |
 | `ui/` | The interface. `node build.mjs` writes `dist/index.html` |
 | `src/locales/` | Translations from VODKA. Veyr's own text is in `ui/strings.json` |
-| `VeyrHost/` | The game host, forked from VODKA 0.8.1 |
+| `VeyrHost/` | The game host, forked from VODKA |
 | `engine/` | Files shipped beside the host |
 | `package/` | Notices shipped in the zip |
 

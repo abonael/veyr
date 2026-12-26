@@ -23,6 +23,8 @@ pub enum Face {
     Unit,
     /// 750, 118%: the frame rates.
     Figure,
+    /// Italic, the heaviest: the name and the tabs, as in the launcher.
+    Black,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -44,14 +46,15 @@ const CAP_HEIGHT: f32 = 686.0;
 
 impl Face {
     fn font(self) -> &'static FontRef<'static> {
-        static FONTS: LazyLock<[FontRef<'static>; 6]> = LazyLock::new(|| {
-            let files: [&[u8]; 6] = [
+        static FONTS: LazyLock<[FontRef<'static>; 7]> = LazyLock::new(|| {
+            let files: [&[u8]; 7] = [
                 include_bytes!("../assets/Regular.ttf"),
                 include_bytes!("../assets/SemiBold.ttf"),
                 include_bytes!("../assets/Bold.ttf"),
                 include_bytes!("../assets/Heading.ttf"),
                 include_bytes!("../assets/Unit.ttf"),
                 include_bytes!("../assets/Figure.ttf"),
+                include_bytes!("../assets/ItalicBlack.ttf"),
             ];
             files.map(|bytes| FontRef::try_from_slice(bytes).expect("embedded overlay font"))
         });
@@ -323,7 +326,7 @@ mod tests {
     use crate::Size;
     use Face::*;
 
-    const FACES: [Face; 6] = [Regular, SemiBold, Bold, Heading, Unit, Figure];
+    const FACES: [Face; 7] = [Regular, SemiBold, Bold, Heading, Unit, Figure, Black];
     const BODY: TextStyle = TextStyle::new(Regular, 14.5);
     const WHITE: Rgb = Rgb([255; 3]);
 

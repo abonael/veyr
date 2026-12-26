@@ -616,7 +616,8 @@ impl Pending {
             notify_done();
             return;
         };
-        let compute = made.is_some() && is_compute;
+        // Veyr: short of memory, one nobody asked for is made for its blob alone.
+        let compute = made.is_some() && is_compute && !BLOB_ONLY.get();
         let keep = made.is_none() || compute || keep_preload || {
             let _queue = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
             let asked = self.asked.load(Ordering::Relaxed) != u64::MAX;
@@ -1819,22 +1820,65 @@ fn made_behind(path: &std::path::Path, driver: u64) -> std::io::Result<(HashSet<
 
 /// Set once the title has built its render phases: the world comes next.
 static WORLD_NEAR: AtomicBool = AtomicBool::new(false);
-/// Below this much free memory nothing is made ahead of its use.
-const AHEAD_MIN_FREE: u64 = 5 << 29;
+thread_local! {
+    static BLOB_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
-fn room_ahead(memory: Option<(u64, u64)>) -> bool {
-    memory.is_none_or(|(commit, physical)| commit.min(physical) >= AHEAD_MIN_FREE)
+/// What there is memory for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Room {
+    /// Make it and keep it.
+    Keep,
+    /// Make it for its blob and let it go: a first use then only loads it.
+    Blob,
+    None,
+}
+
+/// All of them kept are about 0.6 GB. A PC with 16 GB has 1 to 2.5 GB free
+/// in the world (Ryzen 5 3600, 2026-12-23): waiting for more there meant
+/// none was ever made, and the game stood still for each at its first use.
+fn room_ahead(memory: Option<(u64, u64)>) -> Room {
+    // For tests of the short path on a PC with memory to spare.
+    static BLOBS: OnceLock<bool> = OnceLock::new();
+    if *BLOBS.get_or_init(|| std::env::var("VEYR_AHEAD_KEEP").is_ok_and(|v| v.trim() == "0")) {
+        return Room::Blob;
+    }
+    match memory {
+        Some((commit, _)) if commit < 3 << 29 => Room::None,
+        Some((commit, physical)) if commit < 3 << 30 || physical < 3 << 29 => Room::Blob,
+        _ => Room::Keep,
+    }
+}
+
+/// Makes `p`, which this thread has claimed, as there is room for.
+fn make_ahead(p: &Pending, room: Room, known: &HashSet<String>, file: &Mutex<Option<std::fs::File>>) -> bool {
+    BLOB_ONLY.set(room == Room::Blob);
+    p.make_caught();
+    BLOB_ONLY.set(false);
+    finished();
+    let made = p.made.get().map_or_else(|| p.warmed.load(Ordering::Relaxed), Option::is_some);
+    if made && !known.contains(p.key()) {
+        note_behind(file, p.key());
+    }
+    made
 }
 
 /// Takes `p` for this thread if nothing has queued or made it. A draw that
 /// asks meanwhile finds it being made and waits for the rest of it only.
 fn claim_idle(p: &Pending) -> bool {
+    claim_put_off(p, true)
+}
+
+/// `count`: it is not in [`WAITING`] yet.
+fn claim_put_off(p: &Pending, count: bool) -> bool {
     let _queue = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
     if p.made.get().is_some() || p.queue_state.load(Ordering::Relaxed) != NOT_QUEUED {
         return false;
     }
     p.queue_state.store(MAKING, Ordering::Relaxed);
-    PEAK.fetch_max(WAITING.fetch_add(1, Ordering::Relaxed) + 1, Ordering::Relaxed);
+    if count {
+        PEAK.fetch_max(WAITING.fetch_add(1, Ordering::Relaxed) + 1, Ordering::Relaxed);
+    }
     true
 }
 
@@ -1849,6 +1893,9 @@ fn behind_list() -> (HashSet<String>, Option<std::fs::File>) {
 /// and a first use in the world is waited for on the title's own threads.
 /// Stops when the world comes ([`queue_put_off`] goes on with the rest).
 fn make_at_menu() {
+    if std::env::var("VEYR_AHEAD_MENU").is_ok_and(|v| v.trim() == "0") {
+        return;
+    }
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
@@ -1866,20 +1913,16 @@ fn make_at_menu() {
                     scope.spawn(|| {
                         set_compile_priority(-1);
                         while !WORLD_NEAR.load(Ordering::Relaxed) && !AT_PHASES.load(Ordering::Relaxed) {
-                            if !room_ahead(avail_memory_headroom()) {
+                            let room = room_ahead(avail_memory_headroom());
+                            if room != Room::Keep {
                                 break;
                             }
                             let Some(p) = list.get(next.fetch_add(1, Ordering::Relaxed)) else { break };
                             if !claim_idle(p) {
                                 continue;
                             }
-                            p.make_caught();
-                            finished();
-                            if p.made.get().is_some_and(Option::is_some) {
+                            if make_ahead(p, room, &known, &file) {
                                 made.fetch_add(1, Ordering::Relaxed);
-                                if !known.contains(p.key()) {
-                                    note_behind(&file, p.key());
-                                }
                             }
                         }
                     });
@@ -1903,6 +1946,59 @@ fn note_behind(file: &Mutex<Option<std::fs::File>>, key: &str) {
     }
 }
 
+/// How long the loading screen may be held for them, in seconds.
+fn ahead_budget() -> Duration {
+    let seconds = std::env::var("VEYR_AHEAD_S").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(600u64);
+    Duration::from_secs(seconds)
+}
+
+/// The title stands on its loading screen, and nothing else is queued: make
+/// what was put off now. On some PCs the start's queue is not empty before
+/// this screen, so the menu had no time for them (session of 2026-12-23,
+/// Ryzen 5 3600: 60 of them stopped the game for 0.05 to 0.5 s each).
+/// Loading them from an earlier run's blobs takes seconds; the first run with
+/// a driver compiles them, with the progress shown.
+fn make_before_world() {
+    let list = PUT_OFF.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_default();
+    let mut list: Vec<_> = list.into_iter().filter(|p| p.made.get().is_none()).collect();
+    if list.is_empty() {
+        return;
+    }
+    let (known, file) = behind_list();
+    let file = Mutex::new(file);
+    list.sort_by_key(|p| !known.contains(p.key()));
+    let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let threads = logical.saturating_sub(2).clamp(2, 16);
+    let (began, budget) = (Instant::now(), ahead_budget());
+    // Counted at once, for the progress at the top.
+    let count = list.len() as u64;
+    PEAK.fetch_max(WAITING.fetch_add(count, Ordering::Relaxed) + count, Ordering::Relaxed);
+    let (next, made, blobs) = (AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0));
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                while let Some(p) = list.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let room = if began.elapsed() < budget { room_ahead(avail_memory_headroom()) } else { Room::None };
+                    let on_disk = known.contains(p.key());
+                    if room == Room::None || (room == Room::Blob && on_disk) || !claim_put_off(p, false) {
+                        WAITING.fetch_sub(1, Ordering::Relaxed);
+                        continue;
+                    }
+                    if make_ahead(p, room, &known, &file) {
+                        made.fetch_add(1, Ordering::Relaxed);
+                        blobs.fetch_add(usize::from(room == Room::Blob), Ordering::Relaxed);
+                    }
+                }
+            });
+        }
+    });
+    tracing::info!(
+        total = list.len(), known = known.len(), threads, made = made.load(Ordering::Relaxed),
+        blob_only = blobs.load(Ordering::Relaxed), ms = began.elapsed().as_millis() as u64,
+        "Veyr: compute pipelines readied on the loading screen"
+    );
+}
+
 /// The world has started. Give its first seconds the processor, then make
 /// what is left one at a time, with a rest after each. All at once on the
 /// usual workers took a quarter of the frame rate for half a minute (RTX 3060
@@ -1915,7 +2011,7 @@ fn queue_put_off() {
     }
     let job = move || {
         set_compile_priority(-1);
-        std::thread::sleep(Duration::from_secs(30));
+        std::thread::sleep(Duration::from_secs(15));
         BEHIND_GAME.store(true, Ordering::Relaxed);
         let (known, file) = behind_list();
         let file = Mutex::new(file);
@@ -1924,23 +2020,19 @@ fn queue_put_off() {
         // One without a blob costs a first use the most.
         list.sort_by_key(|p| known.contains(p.key()));
         tracing::info!(total, left = list.len(), "Veyr: the remaining compute pipelines are made during play");
-        let mut made = 0;
+        let mut made = 0usize;
         for p in &list {
-            while !room_ahead(avail_memory_headroom()) {
-                std::thread::sleep(Duration::from_secs(5));
-            }
+            let room = loop {
+                match room_ahead(avail_memory_headroom()) {
+                    Room::None => std::thread::sleep(Duration::from_secs(5)),
+                    room => break room,
+                }
+            };
             let began = Instant::now();
-            if !claim_idle(p) {
+            if (room == Room::Blob && known.contains(p.key())) || !claim_idle(p) {
                 continue;
             }
-            p.make_caught();
-            finished();
-            if p.made.get().is_some_and(Option::is_some) {
-                made += 1;
-                if !known.contains(p.key()) {
-                    note_behind(&file, p.key());
-                }
-            }
+            made += usize::from(make_ahead(p, room, &known, &file));
             std::thread::sleep((began.elapsed() * 2).clamp(Duration::from_millis(60), Duration::from_secs(4)));
         }
         tracing::info!(made, "Veyr: the remaining compute pipelines are made");
@@ -2448,6 +2540,7 @@ pub fn wait_until_all_made() {
     while phases_pending(&LISTING, &WAITING) {
         std::thread::sleep(Duration::from_millis(50));
     }
+    make_before_world();
     set_worker_phase(&AT_PHASES, false);
     sync_driver_compiler_priority(false);
     if let Some(h) = crate::host::host() {

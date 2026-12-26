@@ -89,22 +89,23 @@ impl Theme {
         }
     }
 
+    /// Veyr's own colours (`ui/veyr.css`).
     pub const VEYR: Self = Self {
-        bg: Rgb::hex(0x191b1d),
-        panel: Rgb::hex(0x121415),
-        surface: Rgb::hex(0x26292b),
-        hover: Rgb::hex(0x2d3134),
-        line: Rgb::hex(0x363a3d),
-        line_strong: Rgb::hex(0x565c60),
-        fg: Rgb::hex(0xfbfbf9),
-        muted: Rgb::hex(0xa9afb2),
-        subtle: Rgb::hex(0x7f868a),
-        accent: Rgb::hex(0x9b30ff),
-        on_accent: Rgb::hex(0xffffff),
-        ok: Rgb::hex(0x39f59a),
-        warn: Rgb::hex(0xffb457),
+        bg: Rgb::hex(0x090c11),
+        panel: Rgb::hex(0x10151d),
+        surface: Rgb::hex(0x18202b),
+        hover: Rgb::hex(0x222d3b),
+        line: Rgb::hex(0x1f2935),
+        line_strong: Rgb::hex(0x34424f),
+        fg: Rgb::hex(0xf1f7fc),
+        muted: Rgb::hex(0x93a3b5),
+        subtle: Rgb::hex(0x66778a),
+        accent: Rgb::hex(0x6ec8ff),
+        on_accent: Rgb::hex(0x04131f),
+        ok: Rgb::hex(0x7be6c0),
+        warn: Rgb::hex(0xffc46b),
         on_warn: Rgb::hex(0x1a1200),
-        danger: Rgb::hex(0xff8a70),
+        danger: Rgb::hex(0xff9a85),
     };
     pub const EMBER: Self = Self {
         bg: Rgb::hex(0x0c0b0a),
@@ -427,7 +428,7 @@ mod tests {
 
     #[test]
     fn preset_text_has_contrast_on_its_surfaces() {
-        for name in PRESETS {
+        for name in PRESETS.into_iter().chain(["veyr"]) {
             let theme = Theme::parse(name);
             assert!(theme.on_accent.contrast(theme.accent) >= 4.5, "{name}");
             assert!(theme.on_warn.contrast(theme.warn) >= 4.5, "{name}");

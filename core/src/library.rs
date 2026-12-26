@@ -72,9 +72,9 @@ fn revision(p: &Path) -> Option<PathBuf> {
             }
             let v = e.path();
             if !plain(&v, true)
-                || !["0", "1", "manifest", "blobs"]
-                    .iter()
-                    .all(|f| plain(&v.join(f), false))
+                || !["0", "1", "manifest"].iter().all(|f| plain(&v.join(f), false))
+                // Older saves have no blob count. One that is there has to be right.
+                || (v.join("blobs").exists() && !plain(&v.join("blobs"), false))
                 || fs::metadata(v.join("0")).ok()?.len() == 0
             {
                 return None;
@@ -145,6 +145,12 @@ pub fn sources() -> Vec<(String, PathBuf)> {
                 );
             }
         }
+    }
+    if let Some(roaming) = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+    {
+        add("VODKA", roaming.join("app.skuza.vodka/data"));
     }
     for key in ["OneDrive", "USERPROFILE"] {
         if let Some(root) = std::env::var_os(key)
@@ -228,6 +234,9 @@ pub fn import(src: &Path, dst: &Path) -> Result<usize> {
             let b = staged.join(a.file_name().ok_or("Missing revision")?);
             fs::create_dir(&b)?;
             for f in ["0", "1", "manifest", "blobs"] {
+                if f == "blobs" && !a.join(f).exists() {
+                    continue;
+                }
                 let data = fs::read(a.join(f))?;
                 fs::write(b.join(f), &data)?;
                 if fs::read(b.join(f))? != data || fs::read(a.join(f))? != data {
@@ -282,6 +291,19 @@ fn normalized_save_preserves_source_and_existing_progress() -> Result<()> {
     fs::write(v.join("0"), b"changed")?;
     assert_eq!(import(&a, &b)?, 0);
     assert_eq!(fs::read(dest.join("0"))?, b"sample");
+    // An older save, which has no blob count.
+    let old = layout::container_dir(&a, "SARC0003").join("v2");
+    fs::create_dir_all(&old)?;
+    fs::write(old.join("0"), b"older")?;
+    fs::write(old.join("1"), b"header")?;
+    fs::write(
+        old.join("manifest"),
+        layout::manifest("SARC0003", "SARC0003", &["Save Game Data", "Save Game Header"]),
+    )?;
+    assert_eq!(import(&a, &b)?, 1);
+    let dest = layout::container_dir(&b, "SARC0003").join("v2");
+    assert_eq!(fs::read(dest.join("0"))?, b"older");
+    assert!(!dest.join("blobs").exists());
     fs::remove_dir_all(tmp)?;
     Ok(())
 }

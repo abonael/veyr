@@ -19,7 +19,7 @@ def cut(font, text, name):
     s = subset.Subsetter(o); s.populate(unicodes=sorted({ord(c) for c in text} | {0x20})); s.subset(font)
     subset.save_font(font, OUT / f'{name}.woff', o); print(name, (OUT / f'{name}.woff').stat().st_size)
 latin = [chr(c) for r in [(0x20, 0x17f), (0x218, 0x21c), (0x2010, 0x2027), (0x2030, 0x203b)] for c in range(*r)] + list('€™→×−')
-cut(instancer.instantiateVariableFont(TTFont('fonts/Archivo.ttf'), {'wght': (400, 800), 'wdth': (100, 125)}), latin, 'archivo')
+cut(instancer.instantiateVariableFont(TTFont('fonts/Archivo.ttf'), {'wght': (400, 900), 'wdth': (100, 125)}), latin, 'archivo')
 cut(instancer.instantiateVariableFont(TTFont(next((G / 'truetype/google-fonts/ofl/montserrat').glob('Montserrat[[]*'))), {'wght': (400, 800)}), [chr(c) for c in range(0x400, 0x460)] + ['№'], 'montserrat')
 for w in ['Regular', 'Medium', 'Bold']:
     cut(TTFont(f'fonts/Tajawal-{w}.ttf'), [chr(c) for c in range(0x600, 0x700)], 'tajawal-' + w.lower())

@@ -190,6 +190,7 @@ pub(crate) fn texture(
     let mut texture = std::ptr::null_mut();
     let (mut bytes, mut how, mut saved) = (0u64, 0u32, 0u64);
     let grow = crate::cardmem::may_grow(allocator.block);
+    let _slow = crate::slow::step("pool texture", 0);
     // SAFETY: the allocator and the device are live; `desc` is a whole
     // description the caller holds; the out pointers are ours.
     let made = unsafe {

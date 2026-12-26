@@ -6,7 +6,7 @@ use crate::text::{self, Face, TextStyle};
 use crate::theme::{Rgb, Theme};
 use crate::{KeyHint, Vram};
 
-const CONTROL_RADIUS: f32 = 2.0;
+const CONTROL_RADIUS: f32 = 6.0;
 const BORDER: f32 = 1.0;
 
 fn centered(canvas: &mut Canvas, rect: Rect, label: &str, style: TextStyle, colour: Rgb) {
@@ -21,7 +21,7 @@ const CAP_STYLE: TextStyle = TextStyle::new(Face::SemiBold, 12.0);
 const CAP_HEIGHT: f32 = 20.0;
 const CAP_MIN: f32 = 22.0;
 const CAP_PADDING: f32 = 6.0;
-const CAP_RADIUS: f32 = 2.0;
+const CAP_RADIUS: f32 = 4.0;
 const ARROW_LENGTH: f32 = 10.0;
 const ARROW_HEAD: f32 = 2.2;
 const ARROW_STROKE: f32 = 1.1;
@@ -88,9 +88,11 @@ pub fn key_hint_width(hint: &KeyHint) -> f32 {
 const STEP_ARROW: f32 = 34.0;
 const STEP_STYLE: TextStyle = TextStyle::new(Face::SemiBold, 15.0);
 const CHEVRON_SCALE: f32 = 14.0 / 16.0;
-/// The line under a value: how far along its choices it is.
-const PLACE_HEIGHT: f32 = 2.0;
-const PLACE_MIN: f32 = 12.0;
+/// The marks under a value: how far along its choices it is.
+const PLACE_HEIGHT: f32 = 3.0;
+const PLACE_WIDTH: f32 = 11.0;
+const PLACE_GAP: f32 = 4.0;
+const PLACE_BOTTOM: f32 = 5.0;
 
 /// The parts of a stepper, shared by drawing and hit testing.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -149,26 +151,37 @@ pub fn stepper(canvas: &mut Canvas, theme: &Theme, rect: Rect, stepper: &Stepper
         canvas.clipped(part, |canvas| canvas.line(&points, 2.2 * CHEVRON_SCALE, colour));
     }
 
-    centered(canvas, parts.value, stepper.value, STEP_STYLE, theme.fg);
     let (index, count) = stepper.place;
-    if count > 1 && rect.width > 0.0 {
-        let line = Rect::new(rect.x, rect.bottom() - PLACE_HEIGHT, rect.width, PLACE_HEIGHT);
-        canvas.fill(line, theme.line_strong);
-        let width = (rect.width / count as f32).max(PLACE_MIN).min(rect.width);
-        let x = rect.x + (rect.width - width) * (index.min(count - 1) as f32 / (count - 1) as f32);
-        canvas.fill(Rect { x, width, ..line }, theme.accent);
+    let marks = count > 1 && parts.value.width > 0.0;
+    let lift = if marks { PLACE_HEIGHT } else { 0.0 };
+    centered(canvas, Rect { y: parts.value.y - lift, ..parts.value }, stepper.value, STEP_STYLE, theme.fg);
+    if marks {
+        // One mark a choice; long lists share the same room with thinner ones.
+        let most = parts.value.width;
+        let pitch = (PLACE_WIDTH + PLACE_GAP).min(most / count as f32);
+        let gap = PLACE_GAP.min(pitch * 0.3);
+        let y = rect.bottom() - PLACE_BOTTOM - PLACE_HEIGHT;
+        let x = rect.center().x - (pitch * count as f32 - gap) / 2.0;
+        for i in 0..count {
+            let mark = Rect::new(x + pitch * i as f32, y, pitch - gap, PLACE_HEIGHT);
+            let on = i == index.min(count - 1);
+            let colour = if on { theme.accent } else { theme.line_strong };
+            canvas.slab(mark, 0.0, colour, colour);
+        }
     }
 }
 
 const SWITCH_INSET: f32 = 4.0;
 
-/// A square switch: light when on, like the choices in the launcher.
+/// A leaning switch: lit when on, like the choices in the launcher.
 pub fn switch(canvas: &mut Canvas, theme: &Theme, rect: Rect, on: bool) {
     let side = (rect.height - 2.0 * SWITCH_INSET).max(0.0);
     let x = if on { rect.right() - SWITCH_INSET - side } else { rect.x + SWITCH_INSET };
-    canvas.rounded(rect, CONTROL_RADIUS, if on { theme.accent } else { theme.line_strong });
+    let track = if on { theme.accent } else { theme.line_strong };
+    canvas.slab(rect, 5.0, track, track);
     let knob = Rect::new(x, rect.y + SWITCH_INSET, side, side);
-    canvas.rounded(knob, 1.0, if on { theme.on_accent } else { theme.muted });
+    let colour = if on { theme.on_accent } else { theme.muted };
+    canvas.slab(knob, 3.0, colour, colour);
 }
 
 const THUMB_RADIUS: f32 = 9.0;
@@ -192,10 +205,10 @@ pub fn slider(canvas: &mut Canvas, theme: &Theme, rect: Rect, fraction: f32) {
     let x = start + travel * unit(fraction);
     let height = TRACK_HEIGHT.min(rect.height.max(0.0));
     let track = Rect::new(rect.x, middle - height / 2.0, rect.width, height);
-    canvas.fill(track, theme.line_strong);
-    canvas.fill(Rect { width: x - rect.x, ..track }, theme.accent);
+    canvas.rounded(track, height / 2.0, theme.line_strong);
+    canvas.rounded(Rect { width: x - rect.x, ..track }, height / 2.0, theme.accent);
     let tall = 20.0_f32.min(rect.height.max(0.0));
-    canvas.rounded(Rect::new(x - THUMB_WIDTH / 2.0, middle - tall / 2.0, THUMB_WIDTH, tall), 1.0, theme.fg);
+    canvas.slab(Rect::new(x - THUMB_WIDTH / 2.0, middle - tall / 2.0, THUMB_WIDTH, tall), 2.5, theme.fg, theme.fg);
 }
 
 /// The fraction a pointer at `x` means on the slider in `rect`.
@@ -237,7 +250,7 @@ pub fn button(
     centered(canvas, inner, label, BUTTON_STYLE, colour);
 }
 
-const METER_RADIUS: f32 = 0.0;
+const METER_RADIUS: f32 = 2.0;
 
 /// A thin bar filled to `fraction`.
 pub fn meter(canvas: &mut Canvas, theme: &Theme, rect: Rect, fraction: f32, accent: bool) {
@@ -246,12 +259,12 @@ pub fn meter(canvas: &mut Canvas, theme: &Theme, rect: Rect, fraction: f32, acce
     canvas.rounded(filled, METER_RADIUS, if accent { theme.accent } else { theme.fg });
 }
 
-const SEGMENT_RADIUS: f32 = 0.0;
+const SEGMENT_RADIUS: f32 = 2.0;
 const SEGMENT_GAP: f32 = 1.0;
 const MARK_WIDTH: f32 = 3.0;
 const MARK_EXTRA: f32 = 3.0;
 const MARK_GAP: f32 = 2.0;
-const MARK_RADIUS: f32 = 0.0;
+const MARK_RADIUS: f32 = 1.0;
 
 /// The card's memory: its pools as segments from bright to dim, and a mark
 /// at the target.
@@ -296,11 +309,11 @@ pub fn vram_bar(canvas: &mut Canvas, theme: &Theme, rect: Rect, vram: &Vram) {
     }
     // The driver may report usage even when no pool breakdown is available.
     let used = position(u128::from(vram.used));
-    span(canvas, x, used, if warning { theme.warn } else { theme.fg });
+    span(canvas, x, used, if warning { theme.warn } else { theme.accent });
     span(canvas, x.max(used), rect.right(), theme.line_strong);
     if limit > 0 {
         let marker = Rect::new(mark, rect.y - MARK_EXTRA, MARK_WIDTH, rect.height + 2.0 * MARK_EXTRA);
-        canvas.rounded(marker, MARK_RADIUS, theme.accent);
+        canvas.rounded(marker, MARK_RADIUS, theme.fg);
     }
 }
 
@@ -308,7 +321,7 @@ pub fn vram_bar(canvas: &mut Canvas, theme: &Theme, rect: Rect, vram: &Vram) {
 pub fn segment_colour(theme: &Theme, index: usize, count: usize) -> Rgb {
     const SHADES: [f32; 6] = [1.0, 0.78, 0.60, 0.46, 0.35, 0.26];
     let i = index.min(count.saturating_sub(1)).min(SHADES.len() - 1);
-    theme.bg.mix(theme.fg, SHADES[i])
+    theme.bg.mix(theme.accent, SHADES[i])
 }
 
 #[cfg(test)]
@@ -360,9 +373,9 @@ mod tests {
             assert!(row[..10].iter().chain(&row[110..]).all(|&pixel| pixel == theme.panel.0));
         }
         let middle = &picture.pixels[10 * 120..];
-        assert_eq!(middle[20], theme.fg.0);
+        assert_eq!(middle[20], theme.accent.0);
         assert_eq!(middle[58], theme.panel.0);
-        assert_eq!(middle[60], theme.accent.0);
+        assert_eq!(middle[60], theme.fg.0);
         assert_eq!(middle[90], segment_colour(&theme, 1, 2).0);
     }
 
@@ -376,7 +389,7 @@ mod tests {
         let row = &picture.pixels[8 * 100..];
         assert_eq!(row[30], theme.warn.0);
         assert_eq!(row[49], theme.bg.0);
-        assert_eq!(row[51], theme.accent.0);
+        assert_eq!(row[51], theme.fg.0);
         assert_eq!(row[54], theme.bg.0);
         assert_eq!(row[79], theme.warn.0);
         assert_eq!(row[80], theme.line_strong.0);

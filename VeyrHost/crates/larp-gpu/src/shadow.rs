@@ -5088,6 +5088,24 @@ pub(crate) fn find(address: u64, len: u64) -> Option<Arc<Shadow>> {
     found(address, len).map(Found::shared)
 }
 
+/// Makes the copy of a buffer the title registered, when it has none yet
+/// (`crate::bufahead`); whether one was made. Memory outside registered
+/// buffers, pieces and the fed heap are left for the draw that asks.
+pub(crate) fn find_ahead(address: u64, len: u64) -> bool {
+    let Some(end) = address.checked_add(len.max(1)) else { return false };
+    if crate::pieces::holds(address, len) || crate::heapfeed::holds(address, len) {
+        return false;
+    }
+    {
+        let map = buffers();
+        let Some((key, entry, _)) = holding_entry(&map, address, end) else { return false };
+        if entry.shadow.is_some() || entry.taken || crate::regions::in_graphics_heap(key.0 as usize, entry.end as usize) {
+            return false;
+        }
+    }
+    try_find(address, len).is_ok_and(|copy| copy.is_some())
+}
+
 /// A registered buffer couldn't get its card allocation or initial upload.
 /// A later lookup can retry. Callers that would cache a null
 /// view or defer a read past the source's lifetime must distinguish this

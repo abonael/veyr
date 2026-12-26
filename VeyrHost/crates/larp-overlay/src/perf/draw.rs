@@ -18,7 +18,8 @@ impl Layout<'_> {
                 Block::Lows(lows) => trio(&mut canvas, t, r, lows),
                 Block::Limiter { heading, tip, urgent } => {
                     canvas.surface(r, 0.0, t.panel);
-                    canvas.fill(Rect::new(r.x, r.y, 3.0, r.height), if urgent { t.danger } else { t.accent });
+                    let edge = if urgent { t.danger } else { t.accent };
+                    canvas.slab(Rect::new(r.x + 6.0, r.y + 10.0, 3.0, ROW - 3.0), 1.0, edge, edge);
                     let mut middle = r.y + 9.0 + ROW / 2.0;
                     for line in heading {
                         left(&mut canvas, PAD, middle, &line, TITLE, t.fg);
@@ -48,7 +49,7 @@ impl Layout<'_> {
                 Block::Divider => canvas.fill(r, t.line),
             }
         }
-        canvas.finish(3.0)
+        canvas.finish(8.0)
     }
 }
 
@@ -151,7 +152,7 @@ fn memory(c: &mut Canvas, t: &Theme, r: Rect, vram: &Vram) {
         let mut x = r.x;
         for pool in row {
             let colour = widgets::segment_colour(t, index, vram.pools.len());
-            c.fill(Rect::new(x, y - 4.0, 8.0, 8.0), colour);
+            c.slab(Rect::new(x, y - 4.0, 8.0, 8.0), 1.0, colour, colour);
             let amount = fit(&format!("{:.1}", gb(pool.bytes)), VALUE, column * 0.5);
             let end = right(c, x + column, y, &amount, VALUE, t.fg);
             let label = fit(&pool.name, LABEL, end - x - POOL_LABEL_X - POOL_GAP);

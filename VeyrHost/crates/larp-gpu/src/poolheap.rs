@@ -1081,7 +1081,8 @@ fn try_layout(
         };
         let mut heap: Option<ID3D12Heap> = None;
         // SAFETY: plain creation.
-        let made = unsafe { host.device.CreateHeap(&desc, &mut heap) };
+        let _slow = crate::slow::step("create alias heap", size >> 20);
+    let made = unsafe { host.device.CreateHeap(&desc, &mut heap) };
         let Some(heap) = made.as_ref().ok().and(heap) else {
             tracing::warn!(
                 error = ?made.err(),

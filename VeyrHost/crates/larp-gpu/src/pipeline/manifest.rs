@@ -65,6 +65,8 @@ const RUNTIME_ONLY: &[&str] = &[
     // is read at record time and reaches no pipeline's description, so an
     // A/B of it keeps the manifest.
     "LARP_VIEW_AGE",
+    // Card memory named to the system, and how new textures become resident.
+    "LARP_CARD_RESERVE",
     // Veyr: places, output, streaming and world settings. None of them is
     // read by the translator or by a pipeline's description, but each one
     // used to change the identity, so a new folder or a graphics setting

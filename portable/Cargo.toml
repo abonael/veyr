@@ -1,6 +1,6 @@
 [package]
 name = "veyr"
-version = "0.9.10"
+version = "0.9.15"
 edition = "2021"
 [dependencies]
 veyr-core = {path="../core"}

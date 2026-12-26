@@ -710,6 +710,65 @@ fn report() {
 /// `CREATE_SUSPENDED`.
 const CREATE_SUSPENDED: u32 = 4;
 
+// Veyr, 2026-12-24. The title's thread priorities, as larp-more-better 0.8.1
+// sets them (its placement.rs, GPL-3.0-or-later). On the console the job
+// workers may run at the highest priority, as the threads that record and
+// submit a frame have processors of their own. Here they share them, and the
+// job workers held them up. The recording workers and the render thread go to
+// the highest priority and the job workers to the normal one.
+// `VEYR_TITLE_PRIORITIES=0` leaves the title's own.
+
+/// Where the title starts its threads: a wrapper that takes `[routine, parameter, handle]`.
+const TITLE_THREAD_START: usize = 0x221_5EA0;
+/// The recording workers', the render thread's (two entries) and the job workers' routines.
+/// The audio mixer shares the last one and is told apart by the priority it asks for.
+const RECORDER: usize = 0x43C_4140;
+const RENDERER: [usize; 2] = [0x23C_EFB0, 0x23C_EFE0];
+const JOB_WORKER: usize = 0x221_C1F0;
+
+/// Title threads by handle: the offset of the routine each runs.
+static TITLE_ROUTINES: Mutex<std::collections::BTreeMap<usize, usize>> = Mutex::new(std::collections::BTreeMap::new());
+
+fn title_priorities() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("VEYR_TITLE_PRIORITIES").map_or(true, |v| v.trim() != "0"))
+}
+
+fn note_title_thread(thread: *mut c_void, start: *const c_void, parameter: *mut c_void) {
+    if thread.is_null() || parameter.is_null() || !title_priorities() {
+        return;
+    }
+    let Some(base) = crate::runtime::main_image() else { return };
+    let mut known = TITLE_ROUTINES.lock().unwrap_or_else(|e| e.into_inner());
+    if (start as usize).wrapping_sub(base) != TITLE_THREAD_START {
+        // The handle's number may have been another thread's before.
+        known.remove(&(thread as usize));
+        return;
+    }
+    // SAFETY: the title's wrapper reads its routine from this block first.
+    let routine = unsafe { parameter.cast::<usize>().read_unaligned() }.wrapping_sub(base);
+    known.insert(thread as usize, routine);
+}
+
+/// The priority a title thread gets for the one asked.
+fn pc_priority(routine: Option<usize>, asked: i32) -> i32 {
+    match routine {
+        Some(r) if (r == RECORDER || RENDERER.contains(&r)) && asked < 2 => 2,
+        Some(JOB_WORKER) if asked == 2 => 0,
+        _ => asked,
+    }
+}
+
+#[test]
+fn title_priorities_for_a_pc() {
+    assert_eq!(pc_priority(Some(RECORDER), 0), 2);
+    assert_eq!(pc_priority(Some(RENDERER[1]), 1), 2);
+    assert_eq!(pc_priority(Some(JOB_WORKER), 2), 0);
+    assert_eq!(pc_priority(Some(JOB_WORKER), 15), 15, "the mixer keeps its own");
+    assert_eq!(pc_priority(Some(1), 2), 2);
+    assert_eq!(pc_priority(None, 2), 2);
+}
+
 /// A title image's new thread, bound where the title's threads run (the
 /// module's text) before it runs: created suspended, bound, then let go
 /// unless the title asked for it suspended.
@@ -722,6 +781,7 @@ pub extern "system" fn CreateThread(
     id: *mut u32,
 ) -> *mut c_void {
     let create = host!("kernel32.dll", "CreateThread": extern "system" fn(*const c_void, usize, *const c_void, *mut c_void, u32, *mut u32) -> *mut c_void);
+    let (title_routine, title_parameter) = (start, parameter);
     let (start, parameter, wrapped) = if !start.is_null() {
         // SAFETY: the title passes a thread start routine with this signature.
         let routine = unsafe { std::mem::transmute::<*const c_void, extern "system" fn(*mut c_void) -> u32>(start) };
@@ -730,16 +790,21 @@ pub extern "system" fn CreateThread(
     } else {
         (start, parameter, None)
     };
-    let bind_before_start = bound_to().is_some();
+    // The title's parameter block is the new thread's once it runs: read it before.
+    let ours = bound_to().is_some() || title_priorities();
+    let bind_before_start = ours;
     let host_flags = if bind_before_start { flags | CREATE_SUSPENDED } else { flags };
     let thread = create(attributes, stack, start, parameter, host_flags, id);
+    note_title_thread(thread, title_routine, title_parameter);
     if thread.is_null() {
         if let Some(wrapped) = wrapped {
             // SAFETY: Windows did not create a thread to take ownership.
             drop(unsafe { Box::from_raw(wrapped) });
         }
     } else if bind_before_start {
-        bind(thread, Side::Title);
+        if bound_to().is_some() {
+            bind(thread, Side::Title);
+        }
         if flags & CREATE_SUSPENDED == 0 {
             host!("kernel32.dll", "ResumeThread": extern "system" fn(*mut c_void) -> u32)(thread);
         }
@@ -983,6 +1048,12 @@ fn record_at_priority<T>(
 /// while ALWAYS preserving `THREAD_PRIORITY_TIME_CRITICAL` (`>= 15`) so the title's
 /// real-time audio mixer never drops below audio priority (fixes v0.5.0 audio crackle).
 pub extern "system" fn SetThreadPriority(thread: *mut c_void, priority: i32) -> i32 {
+    let routine = TITLE_ROUTINES.lock().unwrap_or_else(|e| e.into_inner()).get(&(thread as usize)).copied();
+    let asked = priority;
+    let priority = pc_priority(routine, priority);
+    if priority != asked {
+        tracing::info!(routine = routine.map(tracing::field::debug), from = asked, to = priority, "thread placement: a title thread's priority, for a PC");
+    }
     set_thread_priority(thread, priority, audio_mmcss(), register_pro_audio)
 }
 

@@ -56,12 +56,12 @@ fn control(view: &SettingsView, index: usize) -> Rect {
 #[test]
 fn pointer_hits_controls_before_their_rows() {
     let view = page();
-    let mut bottom = LOGO.y + 24.0;
+    let mut right = EDGE + LOGO;
     for (i, rect) in tabs(&view) {
-        assert!(rect.y >= bottom && rect.right() <= LIST.x && rect.bottom() <= FOOT.y);
-        assert!(measure(&view.tabs[i], TAB_ON) <= rect.width - 20.0);
+        assert!(rect.x >= right && rect.right() < CLOSE.x && rect.bottom() <= TOP_BAR.bottom());
+        assert!(measure(&view.tabs[i], TAB) <= rect.width - 20.0);
         assert_eq!(view.target(rect.center()), Some(Target::Tab(i)));
-        bottom = rect.bottom();
+        right = rect.right();
     }
     let step = widgets::stepper_parts(control(&view, 1));
     let card = InfoCard::new(&view);
@@ -215,7 +215,7 @@ fn empty_page_has_no_scroll_or_row_targets() {
     assert_eq!(view.slider_fraction(0, LIST.center()), 0.0);
     assert_eq!(view.target(LIST.center()), None);
     assert_eq!(view.target(TRACK.center()), None);
-    assert_eq!(view.target(LOGO), None);
+    assert_eq!(view.target(Point::new(EDGE + 5.0, 30.0)), None);
     let picture = view.draw(&Theme::EMBER, 1.0);
     assert_eq!(picture.width, SIZE.width as u32);
 }

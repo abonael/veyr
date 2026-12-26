@@ -4,7 +4,7 @@ labels: [bug]
 body:
   - type: input
     id: version
-    attributes: {label: Veyr version, placeholder: 0.9.10}
+    attributes: {label: Veyr version, placeholder: 0.9.15}
     validations: {required: true}
   - type: input
     id: pc

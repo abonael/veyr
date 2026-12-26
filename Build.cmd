@@ -4,7 +4,7 @@ rem Builds Veyr and packs release\Veyr-<version>-Windows.zip.
 rem Usage: Build.cmd         builds the launcher, and the game host if it is missing
 rem        Build.cmd host    builds the game host again as well
 cd /d "%~dp0"
-set "VER=0.9.10"
+set "VER=0.9.15"
 set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
 where cargo >nul 2>&1 || (echo Rust was not found. Install it from rustup.rs & goto fail)
 if /i "%~1"=="host" goto host

@@ -50,6 +50,7 @@ use crate::hostmem::Pool;
 
 pub(crate) mod placeline;
 mod observed;
+pub(crate) mod reserve;
 pub use observed::observe_settings;
 pub(crate) use observed::{observe_adapter, observed_vendor, vram_settings};
 
@@ -99,6 +100,11 @@ pub(crate) fn class(pool: Pool) -> Class {
 
 /// The budget the launch asked for, in bytes; 0: the system's.
 static ASKED: AtomicU64 = AtomicU64::new(0);
+
+/// The launch's own budget in bytes; 0 where none is asked.
+pub(crate) fn asked_budget() -> u64 {
+    ASKED.load(Relaxed)
+}
 
 /// The launch names a budget of the card's memory (`larp run
 /// --card-budget`), in bytes: it takes the place of the system's where it

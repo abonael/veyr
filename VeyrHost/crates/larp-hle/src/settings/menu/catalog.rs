@@ -200,7 +200,7 @@ options! {
             "DLSS works on RTX 40 and 50. On RTX 20 and 30 it needs Unlock frame generation or DLSS INT8 in the \
              launcher. FSR and XeSS give 2x on NVIDIA and AMD GPUs. XeSS applies after a restart.")
             .when(|v| v("frame_generation") > 0.0),
-        "reflex" => row("NVIDIA Reflex",
+        "reflex" => row("Reflex",
             "Makes the game react faster to your input. Boost also keeps the GPU clock high, which uses more power."),
         "frame_warp" => row("Reflex Frame Warp",
             "Experimental. Shifts each frame to your latest aim. Needs an RTX GPU and an upscaler. Works with DLSS \

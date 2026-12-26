@@ -257,7 +257,7 @@ fn settings(tab: usize) -> SettingsView {
                 setting("Ray Reconstruction", Switch(false)),
                 group("Smoothness and response"),
                 step("Frame generation", "Off", 0, 4),
-                step("NVIDIA Reflex", "On", 1, 3),
+                step("Reflex", "On", 1, 3),
                 setting("Reflex Frame Warp", Switch(false)),
                 group("Detail"),
                 step("Texture quality", "Full", 2, 3),

@@ -704,6 +704,7 @@ fn make(shared: bool, capacity: u64) -> Option<ID3D12Heap> {
     };
     let mut heap: Option<ID3D12Heap> = None;
     // SAFETY: plain creation.
+    let _slow = crate::slow::step(if shared { "create shared copy slab" } else { "create copy slab" }, capacity >> 20);
     let made = unsafe { host.device.CreateHeap(&desc, &mut heap) };
     let Some(heap) = made.as_ref().ok().and(heap) else {
         static SAID: [std::sync::Once; 2] = [const { std::sync::Once::new() }; 2];

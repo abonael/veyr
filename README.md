@@ -18,10 +18,13 @@ Veyr runs your own copy of Americas on a Windows PC. It pairs a game host with i
 ## Features
 
 - **Fast shader preparation.** What the game draws first is prepared first, the rest while you sit at the menu or play. Later launches reuse it, also after you change settings or move the folder
-- **Steadier frames.** Short and long frames are evened out, the automatic frame rate limit fits your screen and card, and background work waits when a frame runs long
+- **One look everywhere.** The launcher, the in-game menu, the counter and the notices share the same design, letters and colours
+- **Steadier frames.** Short and long frames are evened out, new textures no longer hold up the drawing threads, working memory is kept instead of being made again, the automatic frame rate limit fits your screen and card, and background work waits when a frame runs long
 - **Frame generation**: DLSS 2×, 3× and 4×, FSR 2× and XeSS 2×
 - DLSS and FSR upscaling
 - Series S, Series X and PS5 Pro quality profiles
+- **Steady frame rate** mode: pick a rate and Veyr holds the game there, generated frames included
+- **Optimize for weaker GPUs**: one switch that lowers the heaviest settings, and gives yours back when you turn it off
 - A report after each session with every hitch and its cause
 - In-game menu on <kbd>F10</kbd> and performance panel on <kbd>F9</kbd>
 - Mods, using 'larp' layers
@@ -34,21 +37,23 @@ Veyr runs your own copy of Americas on a Windows PC. It pairs a game host with i
 
 | | Minimum | Recommended for Series X and PS5 Pro profiles |
 |---|---|---|
-| Graphics | NVIDIA RTX or GTX 16, or AMD Radeon, 6 GB VRAM | GeForce RTX, 12 GB VRAM |
+| Graphics | RTX, GTX 16 or Radeon, 6 GB VRAM | GeForce RTX, 12 GB VRAM |
 | Memory | 16 GB | 24 GB |
 | Processor | x64 with AVX2 | 12 threads or more |
 | System | Windows 10 or 11, 64-bit | Windows 11 |
 
-Veyr supports Windows with NVIDIA and AMD graphics cards. Other systems and cards are not supported.
+Veyr supports Windows with the cards listed below. Other systems and cards are not supported.
 
 ## Install
 
 1. Download the Windows zip from [Releases](https://github.com/abonael/veyr/releases).
 2. Extract all of it to a new folder, outside the game folder.
-3. Open `Veyr.exe`. Setup finds the game and installs the components your card needs.
+3. Open `Veyr.exe`. Setup has three steps: pick your language, let it find the game, and install the components your card needs.
 4. Press **Play**. The first launch prepares shaders and takes several minutes. Later ones are much shorter.
 
 To update, extract the new version to a new folder and bring your progress over from **Saves**.
+
+<p align="center"><img src="docs/images/setup.png" width="80%" alt="First step of the setup"></p>
 
 ## Graphics cards
 
@@ -58,9 +63,9 @@ To update, extract the new version to a new folder and bring your progress over 
 | RTX 40 | DLSS, FSR | DLSS 2× to 4×, FSR 2×, XeSS 2× | Streamline, plus MFG-Unlocker for 3× and 4× |
 | RTX 20 and 30 | DLSS, FSR | DLSS 2× to 4×, FSR 2×, XeSS 2× | Streamline and MFG-Unlocker |
 | GTX 16 | FSR | FSR 2×, XeSS 2× | None |
-| AMD Radeon, experimental | FSR | FSR 2×, XeSS 2× | None |
+| Radeon, experimental | FSR | FSR 2×, XeSS 2× | None |
 
-The DLSS modes need Streamline, which the launcher downloads. [Universal MFG-Unlocker](https://github.com/dashdogy/MFG-Unlocker) and [DLSS INT8 Accelerator](https://github.com/sdli1995/dlssg_for_sm86) are third-party tools that NVIDIA does not support. Veyr downloads them only when you ask, and checks their SHA-256.
+The DLSS modes need Streamline, which the launcher downloads. [Universal MFG-Unlocker](https://github.com/dashdogy/MFG-Unlocker) and [DLSS INT8 Accelerator](https://github.com/sdli1995/dlssg_for_sm86) are third-party tools that the maker of the card does not support. Veyr downloads them only when you ask, and checks their SHA-256.
 
 Frame generation adds pictures between those the game draws. Motion looks smoother, but the controls do not answer faster. It feels best from 40 rendered frames per second up.
 
@@ -87,10 +92,12 @@ Series X and PS5 Pro raise these values, up to 4K output on PS5 Pro with 12 GB o
 | Console quality | Series S, Series X, PS5 Pro | Base quality. Series S saves VRAM, the others want 12 GB or more |
 | Upscaling | TAAU, DLSS, FSR | Renders lower and rebuilds a sharp picture. TAAU is the game's own |
 | Upscaling mode | Ultra Performance, Performance, Balanced, Quality | Lower modes give more FPS |
+| Steady frame rate | Off, 30, 60, 90, 120, 144, 165, 240 | Holds one rate and picks how many frames to generate for it |
+| Optimize for weaker GPUs | On, Off | Lowers the heaviest settings at once |
 | Texture quality | Low, Medium, High | Lower it if VRAM runs out |
 | Frame generation | Off, FSR 2×, XeSS 2×, DLSS 2×, 3×, 4× | Adds frames for smoother motion. Needs DLSS or FSR upscaling |
 | Frame rate limit | Auto, 30 to 240 | A steady limit feels smoother than an unstable high rate |
-| NVIDIA Reflex | Off, On, On + Boost | Lower input delay |
+| Reflex | Off, On, On + Boost | Lower input delay |
 | Draw distance, pedestrians, traffic | Sliders | Lower values reduce CPU load, most of all in the city |
 
 ### Display, game and launcher

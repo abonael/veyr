@@ -29,29 +29,26 @@ fn centred(c: &mut Canvas, rect: Rect, s: &str, style: TextStyle, colour: Rgb) {
 }
 
 fn header(c: &mut Canvas, t: &Theme, view: &SettingsView) {
-    c.surface(RAIL, 0.0, t.panel);
-    crate::brand::mark(c, t, LOGO, 30.0);
-    text(c, LOGO.x + 42.0, LOGO.y + 12.0, "Veyr", TextStyle::new(Face::Heading, 23.0), t.fg);
-    if let Some(name) = view.tabs.get(view.tab) {
-        text(c, LEAD.x, LEAD.y / 2.0, name, TextStyle::new(Face::Heading, 26.0), t.fg);
-    }
+    c.surface(TOP_BAR, 0.0, t.panel);
+    crate::brand::lockup(c, t, EDGE, TOP_BAR.center().y, LOGO);
     for (i, rect) in tabs(view) {
         let active = i == view.tab;
+        let hover = view.hover == Some(Target::Tab(i));
         if active {
-            c.fill(rect, t.surface);
-            c.fill(Rect::new(rect.x, rect.y, 3.0, rect.height), t.accent);
+            c.slab(rect, 5.0, t.accent, t.accent);
+        } else if hover {
+            c.slab(rect, 5.0, t.surface, t.surface);
         }
-        let ink = if active || view.hover == Some(Target::Tab(i)) { t.fg } else { t.muted };
-        let style = if active { TAB_ON } else { TAB };
-        text(c, rect.x + 14.0, rect.center().y, &fit(&view.tabs[i], style, rect.width - 20.0), style, ink);
+        let ink = if active { t.on_accent } else if hover { t.fg } else { t.muted };
+        centred(c, rect.inset(4.0), &view.tabs[i], TAB, ink);
     }
     let hover = view.hover == Some(Target::Close);
     if hover {
-        c.rounded(CLOSE, 2.0, t.surface);
+        c.rounded(CLOSE, 6.0, t.surface);
     }
     let y = CLOSE.center().y;
     let x = CLOSE.x + 10.0;
-    let width = text(c, x, y, "Close", TAB, if hover { t.fg } else { t.muted });
+    let width = text(c, x, y, "Close", CLOSE_TEXT, if hover { t.fg } else { t.muted });
     widgets::key_cap(c, t, Point::new(x + width + 8.0, y), "Esc");
 }
 
@@ -117,15 +114,15 @@ fn list(c: &mut Canvas, t: &Theme, view: &SettingsView) {
     });
     if let Some(thumb) = list.thumb() {
         let hover = matches!(view.hover, Some(Target::Scrollbar(_)));
-        c.fill(thumb, if hover { t.muted } else { t.line_strong });
+        c.rounded(thumb, 2.0, if hover { t.muted } else { t.line_strong });
     }
 }
 
 fn row(c: &mut Canvas, t: &Theme, view: &SettingsView, i: usize, rect: Rect, setting: &Setting) {
     let selected = view.selected == i;
     if selected {
-        c.surface(rect, 0.0, t.hover);
-        c.fill(Rect::new(rect.x, rect.y, 3.0, rect.height), t.accent);
+        c.surface(rect, 7.0, t.panel);
+        c.slab(Rect::new(rect.x + 5.0, rect.center().y - 10.0, 4.0, 20.0), 1.0, t.accent, t.accent);
     }
     let y = rect.center().y;
     let control = control_rect(&setting.control, y);
@@ -133,12 +130,12 @@ fn row(c: &mut Canvas, t: &Theme, view: &SettingsView, i: usize, rect: Rect, set
     text(c, LABEL_X, y, &label.text, LABEL, t.fg);
     if let (Some(tag), Some(bounds)) = (&setting.tag, label.tag) {
         let (line, ink) = if tag.warn { (t.warn, t.warn) } else { (t.line_strong, t.muted) };
-        c.outline(bounds, 2.0, 1.0, line);
+        c.outline(bounds, 5.0, 1.0, line);
         centred(c, bounds.inset(4.0), &tag.text, TAG, ink);
     }
     if let Some(dot) = label.dot {
         let side = DOT_RADIUS * 2.0;
-        c.fill(Rect::new(dot.x - DOT_RADIUS, dot.y - DOT_RADIUS, side, side), t.ok);
+        c.slab(Rect::new(dot.x - DOT_RADIUS, dot.y - DOT_RADIUS, side, side), 1.0, t.accent, t.accent);
     }
 
     let hover = view.hover;
@@ -158,13 +155,13 @@ fn row(c: &mut Canvas, t: &Theme, view: &SettingsView, i: usize, rect: Rect, set
         }
         Control::Switch(on) => {
             if hover == Some(Target::Switch(i)) {
-                c.rounded(highlight(control), 3.0, t.line);
+                c.rounded(highlight(control), 7.0, t.line);
             }
             widgets::switch(c, t, control, *on);
         }
         Control::Slider { value, fraction } => {
             if matches!(hover, Some(Target::Slider(n, _)) if n == i) {
-                c.rounded(highlight(control), 3.0, t.line);
+                c.rounded(highlight(control), 7.0, t.line);
             }
             widgets::slider(c, t, control, *fraction);
             let bounds = slider_value(control);
@@ -181,7 +178,7 @@ fn row(c: &mut Canvas, t: &Theme, view: &SettingsView, i: usize, rect: Rect, set
 }
 
 fn card(c: &mut Canvas, t: &Theme, rect: Rect) {
-    c.surface(rect, 2.0, t.panel);
+    c.surface(rect, 8.0, t.panel);
 }
 
 fn vram(c: &mut Canvas, t: &Theme, memory: &Vram) {
@@ -202,7 +199,6 @@ fn vram(c: &mut Canvas, t: &Theme, memory: &Vram) {
 fn info(c: &mut Canvas, t: &Theme, view: &SettingsView) {
     let layout = InfoCard::new(view);
     card(c, t, layout.rect);
-    c.fill(Rect::new(layout.rect.x, layout.rect.y, layout.rect.width, 2.0), t.accent);
     let x = layout.rect.x + INSET;
     let mut y = layout.title_y + TITLE_HEIGHT / 2.0;
     for title in &layout.title {

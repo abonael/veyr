@@ -39,7 +39,8 @@ impl Notice {
             Self::Progress { warning: Some(_), .. } => theme.warn,
             _ => theme.accent,
         };
-        canvas.fill(Rect::new(0.0, 0.0, EDGE, height), edge);
+        let middle = if height < 40.0 { height / 2.0 } else { 26.0 };
+        canvas.slab(Rect::new(11.0, middle - 9.0, EDGE, 18.0), 1.0, edge, edge);
         for line in layout.lines {
             let colour = match line.tone {
                 Tone::Normal => theme.fg,
@@ -54,7 +55,7 @@ impl Notice {
         if let Some((rect, fraction)) = layout.meter {
             widgets::meter(&mut canvas, theme, rect, fraction, true);
         }
-        canvas.finish(3.0)
+        canvas.finish(8.0)
     }
 
     fn layout(&self, most: f32) -> Layout<'_> {
@@ -103,7 +104,7 @@ const BODY: TextStyle = TextStyle::new(Face::Regular, 14.5);
 
 fn warning<'a>(headline: &str, detail: &str, keys: &'a [KeyHint], most: f32) -> Layout<'a> {
     const TITLE: TextStyle = TextStyle::new(Face::Heading, 18.0);
-    const LEFT: f32 = EDGE + 16.0;
+    const LEFT: f32 = 27.0;
     const GAP: f32 = 15.0;
     let mut layout = Layout::default();
     let text_width = text::measure(headline, TITLE).max(text::measure(detail, BODY));
@@ -141,7 +142,7 @@ fn warning<'a>(headline: &str, detail: &str, keys: &'a [KeyHint], most: f32) -> 
 
 fn limiter(limit: &Limiter, most: f32) -> Layout<'_> {
     let mut layout = Layout::default();
-    let mut x = 16.0;
+    let mut x = 24.0;
     let title = if limit.urgent { Tone::Warning } else { Tone::Normal };
     for (part, style, tone) in [
         (Some(limit.headline.as_str()), TextStyle::new(Face::Bold, 14.5), title),
@@ -166,10 +167,10 @@ fn limiter(limit: &Limiter, most: f32) -> Layout<'_> {
 }
 
 fn progress(headline: &str, detail: Option<&str>, done: Option<(u64, u64)>, warning: Option<&str>) -> Layout<'static> {
-    const TITLE: TextStyle = TextStyle::new(Face::Heading, 17.0);
+    const TITLE: TextStyle = TextStyle::new(Face::Heading, 16.0);
     const SMALL: TextStyle = TextStyle::new(Face::Regular, 14.0);
-    const PAD: f32 = 18.0;
-    const WIDTH: f32 = 400.0 - 2.0 * PAD;
+    const PAD: f32 = 27.0;
+    const WIDTH: f32 = 400.0 - PAD - 18.0;
     let mut layout = Layout::default();
     let mut title_width = WIDTH;
     let mut y = 38.0;

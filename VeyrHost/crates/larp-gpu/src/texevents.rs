@@ -800,6 +800,7 @@ impl Hosted {
         if matches!(by, Maker::Slot) && !self.ready() {
             self.slot_requested.store(true, std::sync::atomic::Ordering::Release);
         }
+        let _slow = crate::slow::step("hosted texture", matches!(by, Maker::Slot).into());
         self.made
             .get_or_init(|| {
                 // One made early is taken; one being made early is waited
@@ -851,6 +852,7 @@ impl Hosted {
 
     fn make_texture(&self, by: Maker) -> Option<(ID3D12Resource, u64)> {
         let _zone = larp_tracy::zone!("texture events: a host texture for the placement");
+        let _slow = crate::slow::step("make texture", matches!(by, Maker::Slot).into());
         let (texture, bytes) = crate::resource::placed_host_texture(&self.title)?;
         // SAFETY: a live resource. Its allocation size was already returned by the allocator.
         let made = unsafe { texture.GetDesc() };

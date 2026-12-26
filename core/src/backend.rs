@@ -126,7 +126,19 @@ fn detect() -> Value {
     } else {
         60
     };
-    json!({"driver":driver,"hz":hz,"base":recommended_base(hz,1,ceiling),"base2":recommended_base(hz,2,ceiling),"vendor":vendor,"gpu":gpu,"vram":vram,"ram":ram>>20,"cpu":cpu.trim_matches('\0').trim(),"threads":threads})
+    // What a PC like this renders in the middle of the city, before any generated
+    // frame: 31 on an RTX 3060 Ti with an i7-12700F, under 30 on an RTX 2060 SUPER
+    // with a Ryzen 5 3600. The rest is an estimate, and the page says so.
+    let reach = if threads <= 12 && vram <= 8 || vram <= 6 {
+        25
+    } else if ram >> 20 <= 16 || vram <= 8 {
+        30
+    } else if threads >= 16 && vram >= 16 {
+        50
+    } else {
+        40
+    };
+    json!({"driver":driver,"hz":hz,"base":recommended_base(hz,1,ceiling),"base2":recommended_base(hz,2,ceiling),"vendor":vendor,"gpu":gpu,"vram":vram,"ram":ram>>20,"cpu":cpu.trim_matches('\0').trim(),"threads":threads,"reach":reach})
 }
 fn graphics(c: &mut Command, profile: &Value, pc: &Value) {
     let nv = pc["vendor"] == 0x10de;
@@ -199,11 +211,17 @@ fn high_profile(profile: &Value, pc: &Value) -> bool {
     let _ = pc;
     profile["series"] == "X" || profile["series"] == "Pro"
 }
-/// Put the PS5 Pro engine settings in, or take ours back out. A marker keeps
-/// other profiles from ever touching settings.ini.
-fn pro_profile(root: &Path, on: bool) -> Result<()> {
-    let marker = Path::new("user/ps5-pro.applied");
-    if !on && !marker.exists() {
+/// Put the PS5 Pro or the light engine settings in, or take ours back out. A
+/// marker for each keeps other profiles from ever touching settings.ini.
+fn detail_profile(root: &Path, pro: bool, light: bool) -> Result<()> {
+    use crate::tuning::{detail_settings, LIGHT_DETAIL, PRO_DETAIL};
+    let mut all = [
+        ("user/ps5-pro.applied", PRO_DETAIL, pro && !light),
+        ("user/light.applied", LIGHT_DETAIL, light),
+    ];
+    // What goes out goes first: both lists hold some of the same keys.
+    all.sort_by_key(|(_, _, on)| *on);
+    if all.iter().all(|(marker, _, on)| !on && !Path::new(marker).exists()) {
         return Ok(());
     }
     let dir = root.join("data/7952987A");
@@ -214,16 +232,23 @@ fn pro_profile(root: &Path, on: bool) -> Result<()> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(e.into()),
     };
-    let new = crate::tuning::pro_settings(&old, on);
+    let mut new = old.clone();
+    for (marker, detail, on) in all {
+        if on || Path::new(marker).exists() {
+            new = detail_settings(&new, detail, on);
+        }
+    }
     if new != old {
         let tmp = dir.join("settings.ini.veyr");
         fs::write(&tmp, new)?;
         fs::rename(tmp, path)?;
     }
-    if on {
-        fs::write(marker, b"")?;
-    } else {
-        fs::remove_file(marker)?;
+    for (marker, _, on) in all {
+        if on {
+            fs::write(marker, b"")?;
+        } else if Path::new(marker).exists() {
+            fs::remove_file(marker)?;
+        }
     }
     Ok(())
 }
@@ -245,8 +270,17 @@ fn cap(profile: &Value, pc: &Value, generating: bool) -> u64 {
     }
     limit(profile)
 }
+/// The base rate for the steady rate the player chose, if one is chosen.
+fn steady(profile: &Value, shown: u64) -> Option<u64> {
+    let target = profile["steady"].as_u64().filter(|n| *n >= 20)?;
+    Some(crate::tuning::steady_base(target, shown).unwrap_or(20))
+}
 #[test]
 fn automatic_cap() {
+    assert_eq!(steady(&json!({}), 2), None);
+    assert_eq!(steady(&json!({"steady":0}), 1), None);
+    assert_eq!(steady(&json!({"steady":120}), 3), Some(40));
+    assert_eq!(steady(&json!({"steady":30}), 2), Some(20));
     let pc = json!({"base":40,"base2":30});
     assert_eq!(cap(&json!({"cap":"auto"}), &pc, true), 30);
     assert_eq!(cap(&json!({"cap":"auto"}), &pc, false), 40);
@@ -449,7 +483,11 @@ fn last_session() -> Value {
     if s.fps.is_empty() {
         return Value::Null;
     }
-    json!({"fps":s.fps,"p99":s.p99_ms,"hitches":s.hitches,"lists":s.lists,"shaders":s.shaders,"other":s.other,"free":s.free_mb})
+    // What it ran with, so the page can tell whether it says anything about the settings now.
+    let run = String::from_utf8_lossy(&bytes[..bytes.len().min(4096)])
+        .lines()
+        .find_map(|l| l.strip_prefix("Veyr launch request: ").map(str::to_owned));
+    json!({"run":run,"fps":s.fps,"p99":s.p99_ms,"hitches":s.hitches,"lists":s.lists,"shaders":s.shaders,"other":s.other,"free":s.free_mb})
 }
 pub struct State {
     session: Value,
@@ -516,7 +554,7 @@ impl State {
         }
     }
     fn info(&self) -> Value {
-        json!({"event":"info","features":["xess","autocap","unlocker","cap240"],"session":self.session,"library":crate::library::summary(),"previous":self.previous,"shaderCache":crate::cache::summary(),"pc":self.pc,"settings":self.profile,"installed":self.installed,"testing":std::env::args().any(|a|a=="--ui-test"),"testpage":if testing(){std::env::args().nth(2)}else{None},"game":self.game.is_some(),"valid":resolve(self.profile["folder"].as_str().unwrap_or("")).is_some()})
+        json!({"event":"info","features":["xess","autocap","unlocker","cap240","steady","light"],"session":self.session,"library":crate::library::summary(),"previous":self.previous,"shaderCache":crate::cache::summary(),"pc":self.pc,"settings":self.profile,"installed":self.installed,"testing":std::env::args().any(|a|a=="--ui-test"),"testpage":if testing(){std::env::args().nth(2)}else{None},"game":self.game.is_some(),"valid":resolve(self.profile["folder"].as_str().unwrap_or("")).is_some()})
     }
     pub fn handle(&mut self, v: Value, h: HWND) -> Option<Value> {
         let fail = |s: &str| Some(json!({"event":"error","message":s}));
@@ -803,8 +841,16 @@ impl State {
                 fs::write(ini, "[Overlay]\r\nFirstLaunchMenuShown=1\r\n")?;
             }
         }
-        pro_profile(&root, self.profile["series"] == "Pro")?;
-        let base = cap(&self.profile, &self.pc, rate != "off");
+        let light = self.profile["light"] == true;
+        detail_profile(&root, self.profile["series"] == "Pro", light)?;
+        let shown = match rate {
+            "2x" => 2,
+            "3x" => 3,
+            "4x" => 4,
+            _ => 1,
+        };
+        let base = steady(&self.profile, shown)
+            .unwrap_or_else(|| cap(&self.profile, &self.pc, rate != "off"));
         for (key, dir) in [
             ("DLSS_PATH", "dlss"),
             ("FSR_PATH", "fsr"),
@@ -820,8 +866,20 @@ impl State {
         }
         // Up to 8 GB of unpacked game data on the disk, written during play. It gained nothing here.
         c.env("LARP_DSTORAGE_STORE_ZLIB", "0");
+        // No gain when measured, both of them.
+        c.env("VEYR_BUFFER_AHEAD", "0");
+        c.env("VEYR_TITLE_PRIORITIES", "0");
+        // The title's constants go straight into the card's memory, so the card no longer
+        // waits for the copy queue before every submission: 38 FPS against 35 in the city
+        // on an RTX 3060 Ti with an i7-12700F. On 6 cores the copies were measured faster,
+        // and a card without resizable BAR falls back to them by itself.
+        if self.pc["vendor"] == 0x10de && self.pc["threads"].as_u64().unwrap_or(0) >= 16 {
+            c.env("LARP_HEAP_DIRECT", "auto");
+        }
         // The same switch: background work waits, and short frames are held to the usual pace.
-        c.env("VEYR_SMOOTH", if self.profile["pacing"] == false { "0" } else { "1" });
+        // 80 and not the engine's 60: the parked city scene on an RTX 3060 Ti kept its 34 FPS
+        // and the frame times moved less (95th percentile 33 ms against 36).
+        c.env("VEYR_SMOOTH", if self.profile["pacing"] == false { "0" } else { "80" });
         c.env(
             "VEYR_PACING",
             if self.profile["pacing"] == false {
@@ -844,6 +902,13 @@ impl State {
         )
         .env("VEYR_FRAME_GENERATOR", maker)
         .env("VEYR_FRAME_GENERATION", rate);
+        if rate != "off" {
+            // The dark corners belong to the screen. A generator takes them for part of the
+            // scene and drags their edge along the road at speed.
+            for key in ["LARP_VIGNETTE", "LARP_AIM_VIGNETTE", "LARP_DARK_EDGES"] {
+                c.env(key, "off");
+            }
+        }
         if up != "off" {
             c.env(
                 "LARP_UPSCALER_SCALE",
@@ -865,7 +930,7 @@ impl State {
             scale_ratio(self.profile["quality"].as_str().unwrap_or("quality"))
         };
         let generator = if rate == "off" { "off" } else { maker };
-        writeln!(f, "Veyr launch request: resolution={res} upscaler={up} scale={ratio} generator={generator} rate={rate} base={base}")?;
+        writeln!(f, "Veyr launch request: resolution={res} upscaler={up} scale={ratio} generator={generator} rate={rate} base={base} light={light}")?;
         c.stdout(Stdio::from(f.try_clone()?)).stderr(Stdio::from(f));
         self.game = Some(c.spawn()?);
         Ok(())
@@ -1067,6 +1132,11 @@ mod tests {
         state.profile["warm"] = json!(std::env::var("VEYR_TEST_WARM").unwrap_or_default());
         if std::env::var("VEYR_TEST_X").as_deref() == Ok("1") {
             state.profile["series"] = json!("X");
+        }
+        if std::env::var("VEYR_TEST_STEADY").as_deref() == Ok("1") {
+            for (k, v) in [("light", json!(true)), ("steady", json!(60)), ("cap", json!("60")), ("fg", json!("fsr")), ("scale", json!("fsr"))] {
+                state.profile[k] = v;
+            }
         }
         state.launch().unwrap();
         let mut proc = state.game.take().unwrap();

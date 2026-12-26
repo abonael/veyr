@@ -2409,6 +2409,7 @@ pub(crate) fn table_writing(i: u32) {
     if LOCKED.get() == 0 && priority_mode().peak_priority() > 0 {
         elevate_writer();
     }
+    let _slow = crate::slow::step("table write lock", i.into());
     HELD.with_borrow_mut(|held| {
         let shards = &LOCKS[table][..lanes()];
         // Grow before taking the first lane so allocation never stalls
@@ -2426,6 +2427,7 @@ pub(crate) fn reading(i: u32) -> Option<std::sync::RwLockReadGuard<'static, ()>>
         return None;
     }
     let lane = SHARD.get().min(lanes() - 1);
+    let _slow = crate::slow::step("table read lock", i.into());
     Some(LOCKS[i as usize % TABLES][lane].0.read().unwrap_or_else(|e| e.into_inner()))
 }
 
@@ -3027,6 +3029,8 @@ fn translate_run<'a>(
     Progress { calls, skip, counts }: &mut Progress,
 ) -> Option<(u64, &'a [u64])> {
     for (op, w) in commands {
+        let _slow = crate::slow::step("list call", op);
+        let _watched = crate::slow::watched(SHARD.get());
         *calls += 1;
         if *calls % 64 == 0 {
             *skip = recording.abandoned.load(Acquire);
@@ -3249,6 +3253,8 @@ fn translate_run<'a>(
 /// borrowed recording. Whether it closed the list.
 #[inline(never)]
 fn translate_call(list: This, op: u64, w: &[u64], recording: &Recording) -> bool {
+    let _slow = crate::slow::step("list own call", op);
+    let _watched = crate::slow::watched(SHARD.get());
     let n = w.first().map_or(0, |&n| n as usize);
     match op {
         RESET => {

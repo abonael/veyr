@@ -346,6 +346,9 @@ pub fn run(
     unsafe { larp_hle::joinwake::install(&hash, image.base(), image.info().size_of_image as usize, None) };
     // After every hook that compares the lock's or the queue's first bytes.
     crate::spinfix::install(&hash, image.base());
+    crate::jobwake::install(&hash, image.base());
+    crate::poolfull::install(&hash, image.base());
+    crate::title_opt::install(&hash, image.base(), image.info());
     let late = LateDlls {
         host: resolver.host.clone(),
         title_dir: title_dir.to_owned(),

@@ -13,7 +13,7 @@ mod tests;
 
 /// The panel's size; it is always the same.
 pub const SIZE: Size = Size::new(1236.0, 630.0);
-const CORNER: f32 = 4.0;
+const CORNER: f32 = 10.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SettingsView {

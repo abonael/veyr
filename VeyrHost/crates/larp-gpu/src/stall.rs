@@ -299,6 +299,13 @@ pub(crate) fn stacks_with(dump: fn()) {
     let _ = STACKS.set(dump);
 }
 
+/// Every thread's stack now (`crate::slow`), as often as asked.
+pub(crate) fn stacks_now() {
+    if let Some(dump) = STACKS.get() {
+        dump();
+    }
+}
+
 /// Every thread's stack, once per run: where each thread waits during a
 /// stall (at a lock of ours, the title's, or in the system). At the second
 /// report of a stall, three times `LARP_STALL_S` without a frame: a

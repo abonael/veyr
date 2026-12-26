@@ -1032,6 +1032,7 @@ pub(crate) fn pipeline_name(id: u64) -> Option<Arc<str>> {
 /// not translate, the host refuses it, or it is still being made (its first
 /// use starts that, see [`make`]).
 pub(crate) fn host_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
+    let _slow = crate::slow::step("pipeline", 0);
     if this.is_null() {
         return None;
     }

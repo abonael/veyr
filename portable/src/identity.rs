@@ -58,9 +58,11 @@ pub fn name(w: HWND, exe: &Path) -> bool {
     // The name and command count only together, and the identity goes last.
     let values = [
         (2, format!("\"{exe}\"")),
-        (3, format!("{exe},0")),
+        // By its resource number. Windows keeps an icon it has seen under the same
+        // name, so a new logo takes the next number here, in veyr.rc and in the identity.
+        (3, format!("{exe},-2")),
         (4, "Veyr".to_owned()),
-        (5, "Veyr.Launcher".to_owned()),
+        (5, "Veyr.Launcher.2".to_owned()),
     ];
     unsafe {
         CoInitializeEx(std::ptr::null_mut(), 2);

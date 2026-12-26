@@ -6,17 +6,19 @@ use crate::text::{fit, measure, wrap, Face, TextStyle};
 use crate::{widgets, Point, Rect};
 
 pub(super) const EDGE: f32 = 26.0;
-pub(super) const RAIL: Rect = Rect::new(0.0, 0.0, 178.0, SIZE.height);
-pub(super) const LEAD: Rect = Rect::new(EDGE + 176., 58.0, SIZE.width - EDGE * 2.0 - 176., 56.0);
+/// The bar at the top: the name, the tabs and the way out.
+pub(super) const TOP_BAR: Rect = Rect::new(0.0, 0.0, SIZE.width, 62.0);
+pub(super) const LEAD: Rect = Rect::new(EDGE, TOP_BAR.height, SIZE.width - EDGE * 2.0, 60.0);
 const FOOT_HEIGHT: f32 = 52.0;
 pub(super) const FOOT: Rect = Rect::new(0.0, SIZE.height - FOOT_HEIGHT, SIZE.width, FOOT_HEIGHT);
-pub(super) const LOGO: Point = Point::new(EDGE, 24.0);
+/// The mark's width.
+pub(super) const LOGO: f32 = 34.0;
 const CLOSE_WIDTH: f32 = 102.0;
 const TAB_HEIGHT: f32 = 36.0;
 pub(super) const CLOSE: Rect =
-    Rect::new(SIZE.width - 16.0 - CLOSE_WIDTH, (LEAD.y - TAB_HEIGHT) / 2.0, CLOSE_WIDTH, TAB_HEIGHT);
-pub(super) const TAB: TextStyle = TextStyle::new(Face::Regular, 16.0);
-pub(super) const TAB_ON: TextStyle = TextStyle::new(Face::SemiBold, 16.0);
+    Rect::new(SIZE.width - 16.0 - CLOSE_WIDTH, (TOP_BAR.height - TAB_HEIGHT) / 2.0, CLOSE_WIDTH, TAB_HEIGHT);
+pub(super) const TAB: TextStyle = TextStyle::new(Face::Black, 16.0);
+pub(super) const CLOSE_TEXT: TextStyle = TextStyle::new(Face::SemiBold, 15.0);
 pub(super) const TITLE: TextStyle = TextStyle::new(Face::Heading, 18.0);
 pub(super) const NOTE: TextStyle = TextStyle::new(Face::Regular, 14.0);
 pub(super) const VALUE: TextStyle = TextStyle::new(Face::SemiBold, 15.5);
@@ -24,10 +26,24 @@ pub(super) const BODY: TextStyle = TextStyle::new(Face::Regular, 14.5);
 pub(super) const RESET: &str = "Reset to default";
 
 pub(super) fn tabs(view: &SettingsView) -> impl Iterator<Item = (usize, Rect)> + '_ {
-    let pitch = (472.0 / view.tabs.len().max(1) as f32).min(40.0);
-    (0..view.tabs.len()).map(move |i| (i, Rect::new(12.0, 82.0 + pitch * i as f32, 154.0, pitch - 2.0)))
+    // Each tab is as wide as its name. Should they not all fit, they share the room.
+    const LEFT: f32 = EDGE + 152.0;
+    const ROOM: f32 = CLOSE.x - 24.0 - LEFT;
+    let wanted: f32 = view.tabs.iter().map(|name| tab_width(name)).sum();
+    let shrink = (ROOM / wanted.max(1.0)).min(1.0);
+    let mut x = LEFT;
+    view.tabs.iter().enumerate().map(move |(i, name)| {
+        let rect = Rect::new(x, CLOSE.y, tab_width(name) * shrink, TAB_HEIGHT);
+        x = rect.right();
+        (i, rect)
+    })
 }
 
+fn tab_width(name: &str) -> f32 {
+    measure(name, TAB) + 2.0 * TAB_PADDING
+}
+
+pub(super) const TAB_PADDING: f32 = 18.0;
 const CARD_WIDTH: f32 = 296.0;
 const SIDE: f32 = SIZE.width - EDGE - CARD_WIDTH;
 const TOP: f32 = LEAD.y + LEAD.height;
@@ -35,7 +51,7 @@ pub(super) const VRAM: Rect = Rect::new(SIDE, TOP + 14.0, CARD_WIDTH, 68.0);
 pub(super) const INSET: f32 = 18.0;
 pub(super) const INNER: f32 = CARD_WIDTH - 2.0 * INSET;
 pub(super) const BAR: Rect = Rect::new(SIDE + INSET, VRAM.y + 43.0, INNER, 8.0);
-const LIST_X: f32 = 188.0;
+const LIST_X: f32 = 12.0;
 pub(super) const LIST: Rect = Rect::new(LIST_X, TOP, SIDE - 22.0 - LIST_X, FOOT.y - TOP);
 const ROW_WIDTH: f32 = LIST.width - 8.0;
 const RIGHT: f32 = LIST.x + ROW_WIDTH - 8.0;
@@ -193,7 +209,7 @@ pub(super) fn target(view: &SettingsView, at: Point) -> Option<Target> {
     if CLOSE.contains(at) {
         return Some(Target::Close);
     }
-    if at.x < LIST.x {
+    if at.y < TOP_BAR.bottom() {
         return tabs(view).find(|(_, rect)| rect.contains(at)).map(|(i, _)| Target::Tab(i));
     }
     if at.x >= SIDE && view.info.reset && InfoCard::new(view).reset.is_some_and(|r| r.contains(at)) {

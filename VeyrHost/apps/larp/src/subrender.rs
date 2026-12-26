@@ -637,6 +637,8 @@ mod tests {
         };
         assert_eq!(target_of(SITE_WAKE), 0x0000_5930);
         assert_eq!(target_of(SITE_LOCK), 0x04E9_B640);
+        assert_eq!(target_of(SITE_UNLOCK), 0x04E9_B630);
+        assert_eq!(target_of(SITE_UNLOCK_FULL), 0x04E9_B630);
         assert_eq!(target_of(SITE_POP_LOCK), 0x04E9_B640);
         assert_eq!(target_of(SITE_EXEC), 0x043C_4370);
         assert_eq!(target_of(SITE_LIGHT_VP), 0x0500_3EE0);
@@ -1856,6 +1858,8 @@ unsafe fn verify_call_sites(base: usize, sites: &[CallSitePatch]) -> Result<(), 
 
 // Retail 1.0.2.1 byte-verified call sites and target prologues.
 const SITE_LOCK: CallSitePatch = CallSitePatch { name: "lpt_lock_and_wake", rva: 0x43C_3B41, expected: [0xE8, 0xFA, 0x7A, 0xAD, 0x00] };
+const SITE_UNLOCK: CallSitePatch = CallSitePatch { name: "lpt_unlock_and_wake", rva: 0x43C_3B96, expected: [0xE8, 0x95, 0x7A, 0xAD, 0x00] };
+const SITE_UNLOCK_FULL: CallSitePatch = CallSitePatch { name: "lpt_unlock_and_wake (full)", rva: 0x43C_3C08, expected: [0xE8, 0x23, 0x7A, 0xAD, 0x00] };
 const SITE_WAKE: CallSitePatch = CallSitePatch { name: "lpt_defer_wake", rva: 0x43C_407A, expected: [0xE8, 0xB1, 0x18, 0xC4, 0xFB] };
 const SITE_POP_LOCK: CallSitePatch = CallSitePatch { name: "lpt_worker_lock_and_pick", rva: 0x43C_42AC, expected: [0xE8, 0x8F, 0x73, 0xAD, 0x00] };
 const SITE_EXEC: CallSitePatch = CallSitePatch { name: "lpt_exec_task", rva: 0x43C_430F, expected: [0xE8, 0x5C, 0x00, 0x00, 0x00] };
@@ -2661,6 +2665,39 @@ extern "system" fn lpt_defer_wake(event: usize) -> usize {
     }
 }
 
+/// Whether both of the flush loop's unlocks wake the workers. Until then,
+/// and unless `VEYR_UNLOCK_WAKE=1`, they are woken under the queue mutex:
+/// the later wake gained nothing on an i7-12700F.
+static UNLOCK_WAKE_READY: AtomicBool = AtomicBool::new(false);
+
+fn unlock_wake_wanted() -> bool {
+    matches!(
+        std::env::var("VEYR_UNLOCK_WAKE").ok().as_deref().map(str::trim),
+        Some("1" | "true" | "on" | "yes")
+    )
+}
+
+/// The deferred wakes at the lock: left for the unlock when that is hooked,
+/// so a woken worker does not run straight into the mutex Render still holds.
+#[inline]
+fn lpt_flush_at_lock() {
+    if !UNLOCK_WAKE_READY.load(Ordering::Acquire) {
+        lpt_flush_pending_wakes();
+    }
+}
+
+/// Replaces the two `call 0x4e9b630` (`unlock(queue_mutex)`) of the flush
+/// loop: unlocks, then wakes the deferred workers. From larp-more-better
+/// 0.8.1 (`LARP_SUBRENDER_UNLOCK_WAKE`, GPL-3.0-or-later).
+extern "system" fn lpt_unlock_and_wake(mutex: usize) -> usize {
+    let base = LPT_BASE.load(Ordering::Relaxed);
+    // SAFETY: `base + 0x4e9b630` is the queue mutex unlock function.
+    let unlock_fn: extern "system" fn(usize) -> usize = unsafe { std::mem::transmute(base + 0x4E9_B630) };
+    let res = unlock_fn(mutex);
+    lpt_flush_pending_wakes();
+    res
+}
+
 /// Replaces `0x43c3b41: call 0x4e9b640` (`lock(queue_mutex)` at the start of
 /// the NULL-sentinel flush loop). While holding the queue mutex (before any
 /// worker has popped a task), reorders the queued parallel batch in-place
@@ -2700,7 +2737,7 @@ extern "system" fn lpt_lock_and_wake(mutex: usize) -> usize {
     // any hoist credits the unpinned suffix stays FIFO, so avoid scanning
     // every semaphore and rewriting the same ring under the queue lock.
     if room == 0 {
-        lpt_flush_pending_wakes();
+        lpt_flush_at_lock();
         return res;
     }
     let split_3way = SPLIT_3WAY_ACTIVE_THIS_FRAME.load(Ordering::Acquire);
@@ -2819,7 +2856,7 @@ extern "system" fn lpt_lock_and_wake(mutex: usize) -> usize {
         }
     }
 
-    lpt_flush_pending_wakes();
+    lpt_flush_at_lock();
     res
 }
 
@@ -4792,6 +4829,17 @@ fn install_lpt_scheduler(blake3_hex: &str, s: &Subrender, base: usize, threads: 
             }
         } else if want_lpt {
             tracing::warn!("subrender LPT: exec hook missing, wave hooks not placed (FIFO)");
+        }
+
+        if lpt_wave_ok && unlock_wake_wanted() {
+            let hook = lpt_unlock_and_wake as *const () as usize;
+            match install_sites(base, &[(SITE_UNLOCK, call(hook)), (SITE_UNLOCK_FULL, call(hook))]) {
+                Ok(()) => {
+                    UNLOCK_WAKE_READY.store(true, Ordering::Release);
+                    tracing::info!("subrender LPT: workers are woken after the queue is unlocked (VEYR_UNLOCK_WAKE)");
+                }
+                Err(e) => tracing::warn!("subrender LPT: unlock hooks not placed, wakes stay under the lock: {e}"),
+            }
         }
 
         if lpt_wave_ok {

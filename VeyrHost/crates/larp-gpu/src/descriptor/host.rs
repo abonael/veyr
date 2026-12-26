@@ -3122,6 +3122,9 @@ impl HostHeap {
                 }
             }
             let later = !for_draw && (view.is_buffer() || waiting.is_some());
+            if later && view.is_buffer() && crate::bufahead::on() && let Some((address, len)) = ahead_range(&view) {
+                crate::bufahead::written(address, len);
+            }
             let sampler_slot = self.sampler_made.get(index as usize);
             if let Some(slot) = sampler_slot {
                 slot.store(0, std::sync::atomic::Ordering::Relaxed);
@@ -3567,6 +3570,19 @@ pub(crate) fn buffer_range(view: &View) -> Option<(u64, u64)> {
         base + buffer.FirstElement * element,
         u64::from(buffer.NumElements) * element,
     ))
+}
+
+/// The title buffer range a written buffer view will read (`crate::bufahead`).
+fn ahead_range(view: &View) -> Option<(u64, u64)> {
+    match view {
+        &View::Constant(address, size) => Some((address, u64::from(size))),
+        View::Shader(r, Some(_)) | View::Unordered(r, _, Some(_))
+            if crate::resource::host_resource(*r as crate::object::This).is_some() =>
+        {
+            None
+        }
+        _ => buffer_extent(view),
+    }
 }
 
 /// The title memory the host slot of buffer view `view` is made on

@@ -50,11 +50,18 @@ pub(crate) fn heap_grow_one() -> bool {
 
 /// Read-only title textures committed not resident and made resident by the
 /// paging queue, the host queues waiting for it (`crate::residency`,
-/// `LARP_ASYNC_RESIDENT`, default on).
+/// `LARP_ASYNC_RESIDENT=1`). Veyr: off by default. A view asked for before
+/// the paging queue was done held a translating thread, and every thread
+/// behind it, for 10 to 60 ms: 16 long frames against 2 over three parked
+/// runs each, 16 against 8 driving, at the same frame rate.
 #[inline]
 pub(crate) fn async_resident() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    env_bool(&ON, "LARP_ASYNC_RESIDENT", "asynchronous residency of new read-only textures")
+    *ON.get_or_init(|| {
+        let on = std::env::var_os("LARP_ASYNC_RESIDENT").is_some_and(|v| flag_on(Some(v.as_os_str())) && !v.is_empty());
+        tracing::info!(on, "perf: asynchronous residency of new read-only textures (LARP_ASYNC_RESIDENT)");
+        on
+    })
 }
 
 /// Refill spares in the background once a quarter of the arena is used.

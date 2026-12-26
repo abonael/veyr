@@ -1,6 +1,6 @@
-Veyr 0.9.10 • Windows x64 • Release candidate
+Veyr 0.9.15 • Windows x64 • Release candidate
 فك الضغط كاملًا في مجلد جديد تقدر تكتب فيه. افتح Veyr.exe من هذا المجلد.
-اختر العربية ثم التالي. تحقّق من المكتبات قبل الدخول إلى الرئيسية.
+اختر لغتك ثم مجلد اللعبة ثم مكونات التشغيل، وبعدها اضغط اللعب.
 إذا كانت المتطلبات الأساسية جاهزة، تقدر تختار التالي وتتجاوز الإضافات الاختيارية.
 اختر مجلد اللعبة إذا لم يكتشفه البرنامج. ملفات اللعبة غير مرفقة.
 ابدأ بنمط متوازن. لتشاهد عدادات شريط العنوان اختر وضع «نافذة».
@@ -9,7 +9,7 @@ Veyr 0.9.10 • Windows x64 • Release candidate
 لا تنقل ملفات التشغيل إلى مجلد اللعبة. استخدم ملفات تعديل موثوقة فقط.
 
 Extract the complete folder before starting Veyr.exe. This portable test build uses
-a local browser app window (Microsoft Edge or Chrome) and the Veyr 0.8.9 game host.
+a local browser app window (Edge or Chrome) and the Veyr game host.
 The Rust process serves the interface on the loopback address only. Close the app
 window to stop it. Browser data and settings live under user/. First-run language
 and completion are also kept in %LOCALAPPDATA%/Veyr/launcher.json.
@@ -17,7 +17,7 @@ Use a writable folder and keep backups of saves. Windowed mode shows the caption
 Only optional packages selected under Install need online downloads if core
 requirements are already present. WebView2 integration is not used in this build.
 No game files included. Unsigned test build. A fan project, not affiliated with the makers of the game.
-GPL-3.0-or-later. See LICENSE and Veyr-0.9.10-source.zip for code and credits.
+GPL-3.0-or-later. See LICENSE and Veyr-0.9.15-source.zip for code and credits.
 Direct3D Agility and fonts have their own included licenses.
 The launcher minimizes itself when the game starts and comes back when it closes. The option is in Launcher.
 
@@ -58,14 +58,14 @@ user/launcher.log and user/session.log show what happened.
 
 للتحديث، فك الضغط في مجلد جديد ثم افتح الحفظ واختر المصدر حسب اسم المهمة. إذا ظهر أكثر من مصدر لنفس رقم الخانة، استورد المهمة المطلوبة أولًا. لا تستبدل النسخة أي خانة موجودة.
 
-Veyr 0.9.1 / 22 December 2026
+Updating and graphics
 Use a new folder. On an upgrade, local FSR and DLSS files in the old Desktop
 Builds/Veyr installation are reused only after SHA-256 verification. Use Install
 for missing runtimes. Choose Recommended once to replace a previously saved Off.
 Base FPS is the game's render rate. Green FG FPS includes generated frames.
 Dashes mean no measured uplift. FSR 2x needs an active supported upscaler.
 PS5 Pro is a Veyr graphics profile. It uses the Series S path below 24 GB RAM
-or 12 GB VRAM and Series X otherwise. The profile does not emulate PlayStation.
+or 12 GB VRAM and Series X otherwise. The profile does not emulate a console.
 The initial preparation queues known pipelines before play. Compatible disk entries
 can be reused. Memory limits may evict resident objects and new scenes can
 still require additional work. Do not delete the cache when upgrading.

@@ -349,6 +349,25 @@ static UPLOAD_GROWTH: crate::refill::Refill = crate::refill::Refill::new();
 const UPLOAD_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 const UPLOAD_LIMIT: usize = 8;
 const UPLOAD_IDLE_MS: u64 = 10_000;
+/// Veyr: empty upload heaps kept while RAM is low but not critical
+/// (`VEYR_UPLOAD_WARM`; 0: one with a gigabyte free and none under it, as
+/// before). A 16 GB PC plays with 1 to 2.5 GB free, so it was always "low":
+/// a 64 MB heap was let go and made again every few seconds, on the title's
+/// thread, 50 to 70 ms each.
+const UPLOAD_WARM: usize = 2;
+const UPLOAD_CRITICAL: u64 = 600 << 20;
+
+fn upload_warm() -> usize {
+    static WARM: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *WARM.get_or_init(|| {
+        let warm = std::env::var("VEYR_UPLOAD_WARM")
+            .ok()
+            .and_then(|v| v.trim().parse::<usize>().ok())
+            .map_or(UPLOAD_WARM, |n| n.min(4));
+        tracing::info!(warm, "Veyr: upload heaps kept warm while RAM is low (VEYR_UPLOAD_WARM)");
+        warm
+    })
+}
 // Publish the entire reserve policy at once to growth and return paths.
 static UPLOAD_SPARES: AtomicUsize = AtomicUsize::new(UPLOAD_LIMIT);
 static LOW_RAM: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -371,13 +390,22 @@ fn upload_spares(ram: bool, headroom: Option<(u64, u64)>, video: Option<[u64; 4]
     if !ram {
         return UPLOAD_LIMIT;
     }
-    // Match the pipeline workers' critical floor. A failed sample must
-    // not relax an existing critical limit.
-    headroom.map_or(previous.min(1), |(commit, physical)| usize::from(commit.min(physical) >= 1 << 30))
+    // A failed sample must not relax an existing critical limit.
+    let warm = upload_warm();
+    if warm == 0 {
+        // Match the pipeline workers' critical floor.
+        return headroom.map_or(previous.min(1), |(commit, physical)| usize::from(commit.min(physical) >= 1 << 30));
+    }
+    headroom.map_or(previous.min(warm), |(commit, physical)| match commit.min(physical) {
+        free if free >= 1 << 30 => warm,
+        free if free >= UPLOAD_CRITICAL => 1,
+        _ => 0,
+    })
 }
 
 fn upload_growth_allowed() -> bool {
-    UPLOAD_SPARES.load(Ordering::Relaxed) == UPLOAD_LIMIT
+    // Ahead of need, on the worker, also while RAM is low but not critical.
+    UPLOAD_SPARES.load(Ordering::Relaxed) >= if upload_warm() == 0 { UPLOAD_LIMIT } else { upload_warm() }
 }
 
 fn needs_room(pool: &Pool) -> bool {
@@ -428,8 +456,10 @@ fn request_growth(device: &ID3D12Device) {
 fn trim_upload(empty: usize, since: Option<u64>, now: u64, limit: usize, newest: bool) -> bool {
     match limit {
         0 => true,
-        1 => !newest || since.is_none_or(|t| now.saturating_sub(t) >= UPLOAD_IDLE_MS),
-        _ => empty > 2 && since.is_some_and(|t| now.saturating_sub(t) >= UPLOAD_IDLE_MS),
+        1 if upload_warm() == 0 => !newest || since.is_none_or(|t| now.saturating_sub(t) >= UPLOAD_IDLE_MS),
+        1 => !newest,
+        UPLOAD_LIMIT => empty > 2 && since.is_some_and(|t| now.saturating_sub(t) >= UPLOAD_IDLE_MS),
+        kept => empty > kept && !newest && since.is_some_and(|t| now.saturating_sub(t) >= UPLOAD_IDLE_MS),
     }
 }
 
@@ -491,7 +521,8 @@ fn reserve_release(
     upload_limit: usize,
     card: Option<crate::cardmem::Figures>,
 ) -> Option<DeferredBytes<'_>> {
-    if upload_limit < UPLOAD_LIMIT || card.is_some_and(|f| f.budget != 0 && f.used >= f.target()) {
+    let keeps = if upload_warm() == 0 { UPLOAD_LIMIT } else { 1 };
+    if upload_limit < keeps || card.is_some_and(|f| f.budget != 0 && f.used >= f.target()) {
         return None;
     }
     pending.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
@@ -622,6 +653,17 @@ fn heap_name(kind: Kind, size: u64) -> String {
     format!("placed buffer heap {kind:?} gen={generation} bytes={size}")
 }
 
+fn heap_step(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Card => "create card heap",
+        Kind::Upload => "create upload heap",
+        Kind::ReadBack => "create readback heap",
+        Kind::Shared => "create shared heap",
+        Kind::CardTilesFixed => "create fixed tiles heap",
+        Kind::CardGeometryTiles => "create geometry heap",
+    }
+}
+
 // A zero reservation installs a whole spare. Failure to make a speculative
 // heap must never blacklist normal allocations.
 fn grow(device: &ID3D12Device, kind: Kind, len: u64) -> Option<(ID3D12Heap, usize, u64)> {
@@ -647,6 +689,7 @@ fn grow(device: &ID3D12Device, kind: Kind, len: u64) -> Option<(ID3D12Heap, usiz
     };
     let mut heap: Option<ID3D12Heap> = None;
     // SAFETY: plain creation.
+    let _slow = crate::slow::step(heap_step(kind), size >> 20);
     let made = unsafe { device.CreateHeap(&desc, &mut heap) };
     let error = made.as_ref().err().map(|e| e.code());
     let Some(heap) = made.ok().and(heap) else {
@@ -881,9 +924,8 @@ mod tests {
         for used in [f.target(), f.budget, f.budget + 1] {
             assert!(reserve(UPLOAD_LIMIT, used).is_none());
         }
-        for limit in [0, 1] {
-            assert!(reserve(limit, 0).is_none());
-        }
+        assert!(reserve(0, 0).is_none());
+        assert!(reserve(1, 0).is_some());
         assert_eq!(pending.load(Ordering::Relaxed), 0);
     }
 
@@ -941,7 +983,10 @@ mod tests {
         assert!(trim_upload(1, Some(20), 20, 0, true));
         assert!(trim_upload(2, Some(20), 20, 1, false));
         assert!(!trim_upload(2, Some(20), 20, 1, true));
-        assert!(trim_upload(1, Some(20), UPLOAD_IDLE_MS + 20, 1, true));
+        assert!(!trim_upload(1, Some(20), UPLOAD_IDLE_MS + 20, 1, true));
+        assert!(!trim_upload(2, Some(20), UPLOAD_IDLE_MS + 20, 2, false));
+        assert!(trim_upload(3, Some(20), UPLOAD_IDLE_MS + 20, 2, false));
+        assert!(!trim_upload(3, Some(20), UPLOAD_IDLE_MS + 20, 2, true));
         assert_eq!(retire_on_return(1, 4, [2].into_iter()), Some(2));
         assert_eq!(retire_on_return(UPLOAD_LIMIT, 8, 0..8), Some(8));
         assert_eq!(retire_on_return(UPLOAD_LIMIT, 7, 0..7), None);
@@ -970,7 +1015,7 @@ mod tests {
             }
             made
         };
-        for (free, expected) in [(gib, 1), (gib - 1, 20)] {
+        for (free, expected) in [(gib, 1), (UPLOAD_CRITICAL, 1), (UPLOAD_CRITICAL - 1, 20)] {
             assert_eq!(allocations((free, 8 * gib)), expected);
             assert_eq!(allocations((8 * gib, free)), expected);
         }

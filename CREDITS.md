@@ -4,9 +4,9 @@ Veyr is built on other people's work. It is released under GPL-3.0-or-later like
 
 | Project | What Veyr uses |
 |---|---|
-| [VODKA](https://github.com/skuza-oss/vodka) by skuza and contributors | The base of the game host (0.8.1), many interface translations and the PS5 Pro profile |
+| [VODKA](https://github.com/skuza-oss/vodka) by skuza and contributors | The base of the game host, the layout of the launcher, many interface translations and the PS5 Pro profile |
 | larp-frontier by CuddlyBlanket | The project the host descends from |
-| larp-more-better | The frame rate limit calculation. See [LMB-CREDITS.md](package/LMB-CREDITS.md) for its contributors |
+| larp-more-better | The frame rate limit calculation, cheaper versions of hot code, the full pool fix, the reservation of card memory and part of the list of pipelines known in advance. See [LMB-CREDITS.md](package/LMB-CREDITS.md) for its contributors |
 | PengVIn by Panzanella | Easing background work when frames slow, and the picture comparison tool |
 | Tequila | Scheduling, pipeline retention, CPU work and part of the PS5 Pro profile, through VODKA |
 

@@ -1,3 +1,5 @@
+Veyr uses from larp-more-better: the frame rate limit calculation, the cheaper versions of the title's hot code (`title_opt.rs`), the full pool fix (`poolfull.rs`), the title thread priorities, part of the list of pipelines known in advance (`seed_pipelines`), the idea of copying buffers ahead of their draw (`LARP_BUFFER_AHEAD`), and two switches that are off by default: how the job workers are woken (`jobwake.rs`) and waking the recording threads after the queue is unlocked (`VEYR_UNLOCK_WAKE` in `subrender.rs`). It also takes from that project the part that names the card's memory the game cannot do without (`cardmem/reserve.rs`, pull request 740). The layout of Veyr's launcher follows the launcher of VODKA (GPL-3.0-or-later), whose engine and in-game menu Veyr is built on; the colours and logo are Veyr's own. The credits of that project follow.
+
 # Credits and Build Lineage
 
 ## Upstream foundation

@@ -57,6 +57,7 @@ const T_GATE_BUSY: usize = 2;
 const T_PEAK_PENDING: usize = 3;
 
 fn paging() -> std::sync::MutexGuard<'static, Paging> {
+    let _slow = crate::slow::step("paging lock", 0);
     PAGING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -106,6 +107,7 @@ pub(crate) fn enqueue(device: &ID3D12Device, resource: &ID3D12Resource) -> bool 
         },
     };
     let value = f.value + 1;
+    let _slow = crate::slow::step("enqueue resident", 0);
     // SAFETY: a live pageable of the device and a fence of ours, used by
     // this enqueue alone; the paging queue signals `value` once it is resident.
     let asked = unsafe { paging_device.EnqueueMakeResident(D3D12_RESIDENCY_FLAG_NONE, &[Some(pageable)], &f.fence, value) };
@@ -233,6 +235,10 @@ pub(crate) fn settle(resource: &ID3D12Resource) {
             .find(|e| e.resource.as_raw() as usize == key)
             .map(|e| (e.fence.clone(), e.value))
     };
+    {
+        let _slow = crate::slow::step("residency retired", retired.len() as u64);
+        retired.clear();
+    }
     if let Some((fence, value)) = wait {
         ASYNC_COUNTS[2].fetch_add(1, Ordering::Relaxed);
         let _zone = larp_tracy::zone!("residency: a view waits for its texture");
@@ -241,6 +247,7 @@ pub(crate) fn settle(resource: &ID3D12Resource) {
 }
 
 fn wait_for(fence: &ID3D12Fence, value: u64) {
+    let _slow = crate::slow::step("residency wait", value);
     let started = std::time::Instant::now();
     wait_for_untimed(fence, value);
     record_elapsed(&TIMING, T_CPU_WAIT_US, started.elapsed(), crate::host::note_hitch_us);

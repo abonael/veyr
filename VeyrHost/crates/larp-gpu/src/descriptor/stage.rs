@@ -2212,6 +2212,7 @@ enum EntryTurn<'a> {
 
 /// Only a live list can use an answer read without the entry lock.
 fn entry_turn(e: &Entry, generation: u32, words: Option<u64>) -> EntryTurn<'_> {
+    let _slow = crate::slow::step("entry turn", 0);
     static DIRECT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
     let direct = match DIRECT.load(Relaxed) {
         2 => true,

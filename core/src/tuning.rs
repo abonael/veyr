@@ -113,7 +113,7 @@ pub fn frame_plan(asked: &str, gpu: &str, upscaler: bool, have: Installed) -> Fr
 /// The PS5 Pro profile: Series X with these engine settings, as VODKA 0.8.1
 /// defines it (graphics-presets.ts, adapted there from Tequila 0.3.0 and
 /// larp-more-better 0.6.3, GPL-3.0).
-const PRO_DETAIL: &[(&str, &str)] = &[
+pub const PRO_DETAIL: &[(&str, &str)] = &[
     ("bvh_quality", "ultra"),
     ("rt_directional_shadows", "low"),
     ("rt_lod_light_shadows", "on"),
@@ -163,11 +163,63 @@ const PRO_DETAIL: &[(&str, &str)] = &[
     ("timecycle_quality", "medium"),
 ];
 
-/// `ini` (the host's settings.ini) with the PS5 Pro settings put in, or taken
-/// back to default. A value the player changed in F10 is not ours to reset.
-pub fn pro_settings(ini: &str, on: bool) -> String {
+/// The "Optimize for weaker GPUs" switch: what the title draws at the least
+/// cost, with the picture still readable. Shadows and reflections go down, the
+/// world keeps its shape.
+pub const LIGHT_DETAIL: &[(&str, &str)] = &[
+    ("directional_shadow_quality", "low"),
+    ("global_illumination_quality", "low"),
+    ("local_shadow_quality", "low"),
+    ("mirror_quality", "low"),
+    ("particle_quality", "low"),
+    ("reflection_quality", "low"),
+    ("subsurface_scatter_quality", "low"),
+    ("volumetrics_quality", "low"),
+    ("water_quality", "low"),
+    ("deepsurface_quality", "low"),
+    ("directional_screen_space_shadow_quality", "0"),
+    ("fur_display_quality", "low"),
+    ("hair_simulation_quality", "low"),
+    ("pom_quality", "low"),
+    ("shadow_alpha_shadow_quality", "low"),
+    ("shadow_grass_shadows", "low"),
+    ("shadow_long_shadows", "off"),
+    ("shadow_particle_shadows", "off"),
+    ("shadow_soft_shadows", "low"),
+    ("volumetrics_lighting_quality", "low"),
+    ("water_lighting_quality", "low"),
+    ("water_simulation_quality", "low"),
+    ("bvh_quality", "low"),
+    ("rt_directional_shadows", "low"),
+    ("rt_local_shadows", "low"),
+    ("rt_lod_light_shadows", "off"),
+    ("rt_dynamic_shadows", "off"),
+    ("ssro_sample_count", "1"),
+    ("water_reflection_ssr", "off"),
+    ("lighting_quality", "low"),
+    ("tessellation", "low"),
+    ("decal_quality", "low"),
+    ("grass_lod", "0.5"),
+    ("lod_scale", "0.5"),
+    ("small_cull_threshold", "2"),
+    ("tree_quality", "low"),
+    ("tree_tessellation_enabled", "off"),
+    ("imposter_quality", "low"),
+    ("vehicle_hd_count", "1"),
+];
+
+/// The base rate behind a steady `target` on screen, when each rendered frame
+/// is shown as `times` frames. `None` when that leaves too few rendered ones.
+pub fn steady_base(target: u64, times: u64) -> Option<u64> {
+    let base = target.min(240) / times.max(1);
+    (base >= 20).then_some(base)
+}
+
+/// `ini` (the host's settings.ini) with the settings of `detail` put in, or
+/// taken back to default. A value the player changed in F10 is not ours to reset.
+pub fn detail_settings(ini: &str, detail: &[(&str, &str)], on: bool) -> String {
     let end = if ini.contains("\r\n") { "\r\n" } else { "\n" };
-    let mut left: Vec<&(&str, &str)> = PRO_DETAIL.iter().collect();
+    let mut left: Vec<&(&str, &str)> = detail.iter().collect();
     let mut out = String::with_capacity(ini.len() + 2048);
     for line in ini.lines() {
         let found = line.split_once('=').and_then(|(key, value)| {
@@ -287,6 +339,26 @@ mod tests {
     const ALL: Installed = Installed { streamline: true, fsr: true, xess: true, unlocker: true, int8: false };
 
     #[test]
+    fn a_steady_rate_counts_generated_frames() {
+        assert_eq!(steady_base(120, 3), Some(40));
+        assert_eq!(steady_base(144, 4), Some(36));
+        assert_eq!(steady_base(30, 1), Some(30));
+        assert_eq!(steady_base(30, 2), None);
+        assert_eq!(steady_base(999, 1), Some(240));
+        assert_eq!(steady_base(60, 0), Some(60));
+    }
+    #[test]
+    fn the_light_settings_go_in_and_out() {
+        let ini = "[picture]\r\nvehicle_hd_count = default\r\nfur_display_quality = high\r\n";
+        let on = detail_settings(ini, LIGHT_DETAIL, true);
+        assert!(on.contains("vehicle_hd_count = 1\r\n"));
+        let off = detail_settings(&on, LIGHT_DETAIL, false);
+        assert!(off.contains("vehicle_hd_count = default\r\n"));
+        for (i, (key, _)) in LIGHT_DETAIL.iter().enumerate() {
+            assert!(!LIGHT_DETAIL[..i].iter().any(|(k, _)| k == key), "{key} twice");
+        }
+    }
+    #[test]
     fn colours_are_removed() {
         let raw = "\u{1b}[3mwrite_failed\u{1b}[0m\u{1b}[2m=\u{1b}[0m0 تم";
         assert_eq!(plain(raw), "write_failed=0 تم");
@@ -351,25 +423,25 @@ mod tests {
     #[test]
     fn pro_profile_round_trip() {
         let ini = "# help\r\nreflection_quality = default\r\nwater_quality = ultra\r\nframe_rate = default\r\n";
-        let on = pro_settings(ini, true);
+        let on = detail_settings(ini, PRO_DETAIL, true);
         assert!(on.contains("# help\r\nreflection_quality = high\r\nwater_quality = high\r\nframe_rate = default\r\n"));
         for (key, value) in PRO_DETAIL {
             assert_eq!(on.lines().filter(|l| *l == format!("{key} = {value}")).count(), 1, "{key}");
         }
-        assert_eq!(pro_settings(&on, true), on);
+        assert_eq!(detail_settings(&on, PRO_DETAIL, true), on);
         let changed = on.replace("water_quality = high", "water_quality = ultra");
-        let off = pro_settings(&changed, false);
+        let off = detail_settings(&changed, PRO_DETAIL, false);
         assert!(off.contains("reflection_quality = default") && off.contains("water_quality = ultra"));
-        assert_eq!(pro_settings(ini, false), ini);
+        assert_eq!(detail_settings(ini, PRO_DETAIL, false), ini);
     }
     /// VEYR_QA_INI: a real settings.ini. Every Pro key must exist in it.
     #[test]
     fn real_ini() {
         let Some(p) = std::env::var_os("VEYR_QA_INI") else { return };
         let ini = std::fs::read_to_string(p).unwrap();
-        let on = pro_settings(&ini, true);
+        let on = detail_settings(&ini, PRO_DETAIL, true);
         assert_eq!(on.lines().count(), ini.lines().count());
-        assert_eq!(pro_settings(&on, false).replace("\r\n", "\n"), ini.replace("\r\n", "\n"));
+        assert_eq!(detail_settings(&on, PRO_DETAIL, false).replace("\r\n", "\n"), ini.replace("\r\n", "\n"));
     }
     #[test]
     fn preload_by_memory() {

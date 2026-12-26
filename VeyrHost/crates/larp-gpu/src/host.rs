@@ -4975,6 +4975,36 @@ const SCRATCH_FIRST: u64 = 256 << 10;
 /// so idle `Pool::Bind` scratch never bloats VRAM).
 const SPARE_MOST: u64 = 64 << 20;
 const SPARE_MOST_TIGHT: u64 = 32 << 20;
+/// Veyr: the most while the card has room (`VEYR_SCRATCH_KEEP_MB`; 0: the
+/// limits above). A heavy scene's lists hold some 100 MB of chunks and give
+/// them back in bursts. Under the limits above the excess was freed and made
+/// anew each frame: a mapped buffer made by all eight translating threads at
+/// once held each of them 8 to 20 ms, and 50 ms beside a new upload heap.
+const SPARE_ROOMY: u64 = 192 << 20;
+
+fn scratch_keep() -> u64 {
+    static KEEP: OnceLock<u64> = OnceLock::new();
+    *KEEP.get_or_init(|| {
+        let keep = std::env::var("VEYR_SCRATCH_KEEP_MB")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .map_or(SPARE_ROOMY, |mb| mb.min(1024) << 20);
+        tracing::info!(keep_mb = keep >> 20, "Veyr: list scratch chunks kept while the card has room (VEYR_SCRATCH_KEEP_MB)");
+        keep
+    })
+}
+
+/// The limit now: up to a quarter of the room left under the card's target
+/// besides what is kept already, never under `least`.
+fn spare_cap(least: u64, keep: u64, held: u64, figures: Option<crate::cardmem::Figures>) -> u64 {
+    match figures {
+        Some(f) if f.budget != 0 => {
+            let room = f.target().saturating_sub(f.used) / 4;
+            keep.min(held.saturating_add(room)).max(least)
+        }
+        _ => least,
+    }
+}
 
 /// Initial slab size for `HostList::card_constants` (`256 KiB`), avoiding a
 /// permanent 1 MiB per-list allocation for lists with a few constant copies.
@@ -5224,8 +5254,8 @@ impl<T> Spare<T> {
         // Preallocate both stacks so returns never grow them under the lock.
         let cap = if tight { SPARE_MOST_TIGHT } else { SPARE_MOST };
         Spare {
-            first: Vec::with_capacity((cap / SCRATCH_FIRST) as usize),
-            full: Vec::with_capacity((cap / SCRATCH_CHUNK) as usize),
+            first: Vec::with_capacity((cap.max(SPARE_ROOMY) / SCRATCH_FIRST) as usize),
+            full: Vec::with_capacity((cap.max(SPARE_ROOMY) / SCRATCH_CHUNK) as usize),
             bytes: 0,
             card_bytes: 0,
             is_card,
@@ -5479,8 +5509,11 @@ fn take_chunk(host: &Host, size: u64) -> Option<Chunk> {
 /// without the pool.
 fn give_chunks(chunks: &mut Vec<(Chunk, u64)>) {
     if !chunks.is_empty() {
-        let cap = if crate::cardmem::tight_budget() { SPARE_MOST_TIGHT } else { SPARE_MOST };
-        SPARE.lock().unwrap_or_else(|e| e.into_inner()).cap = cap;
+        let least = if crate::cardmem::tight_budget() { SPARE_MOST_TIGHT } else { SPARE_MOST };
+        let figures = crate::cardmem::figures();
+        let mut spare = SPARE.lock().unwrap_or_else(|e| e.into_inner());
+        spare.cap = spare_cap(least, scratch_keep(), spare.bytes, figures);
+        drop(spare);
         give_chunks_to(chunks, &SPARE, &ALIVE);
     }
 }
@@ -5514,6 +5547,17 @@ fn give_chunks_to<T>(chunks: &mut Vec<(T, u64)>, pool: &Mutex<Spare<T>>, alive: 
 #[cfg(test)]
 mod scratch_pool_tests {
     use super::*;
+
+    #[test]
+    fn the_kept_scratch_grows_only_into_room_the_card_has() {
+        let gib = 1u64 << 30;
+        let f = |used| Some(crate::cardmem::Figures { budget: 7 * gib, system: 7 * gib, used });
+        assert_eq!(spare_cap(SPARE_MOST_TIGHT, SPARE_ROOMY, 0, f(5 * gib)), SPARE_ROOMY);
+        assert_eq!(spare_cap(SPARE_MOST_TIGHT, SPARE_ROOMY, 0, f(7 * gib)), SPARE_MOST_TIGHT);
+        assert_eq!(spare_cap(SPARE_MOST_TIGHT, SPARE_ROOMY, SPARE_ROOMY, f(7 * gib)), SPARE_ROOMY);
+        assert_eq!(spare_cap(SPARE_MOST_TIGHT, 0, 0, f(gib)), SPARE_MOST_TIGHT);
+        assert_eq!(spare_cap(SPARE_MOST, SPARE_ROOMY, 0, None), SPARE_MOST);
+    }
 
     #[test]
     fn spare_trim_preserves_lifo_hot_end_skips_pc_chunks_and_keeps_alive_exact() {
@@ -17780,6 +17824,7 @@ impl Host {
     /// (`crate::hostmem`).
     #[track_caller]
     pub(crate) fn read_back_buffer(&self, pool: Pool, size: u64) -> Option<ID3D12Resource> {
+        let _slow = crate::slow::step("readback buffer", size >> 10);
         // A piece of a heap of ours (`crate::heaps`): a copy fills what is
         // read from it.
         if let Some(buffer) = crate::heaps::buffer(
@@ -17839,6 +17884,7 @@ impl Host {
     /// (`crate::hostmem`).
     #[track_caller]
     pub(crate) fn upload_buffer(&self, pool: Pool, size: u64) -> Option<(ID3D12Resource, *mut u8)> {
+        let _slow = crate::slow::step("upload buffer", size >> 10);
         MADE[0].fetch_add(1, Ordering::Relaxed);
         MADE[1].fetch_add(size, Ordering::Relaxed);
         // A piece of a heap of ours (`crate::heaps`): the CPU fills what it
@@ -19074,6 +19120,7 @@ impl Host {
             Some(hwnd) => hwnd,
             None => window(width, height)?,
         };
+        self.reserve_video_memory();
         self.log_video_memory("right before the swap chain is made");
         // SAFETY: plain object creation for our window.
         unsafe {
@@ -19601,7 +19648,7 @@ impl Host {
     /// Both of the system's memory groups for this process, in bytes: for
     /// the card's own memory and then for the PC's memory shared with the
     /// card, the budget, the use, what could still be reserved and what
-    /// is reserved (the layer reserves none).
+    /// is reserved ([`Self::reserve_video_memory`]).
     pub(crate) fn video_memory_groups(&self) -> Option<[[u64; 4]; 2]> {
         let adapter = self.adapter.as_ref()?;
         let mut own = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
@@ -19619,6 +19666,23 @@ impl Host {
             [m.Budget, m.CurrentUsage, m.AvailableForReservation, m.CurrentReservation]
         };
         Some([all(&own), all(&shared)])
+    }
+
+    /// Names the part of the card's memory the game cannot do without, once
+    /// ([`crate::cardmem::reserve`]).
+    fn reserve_video_memory(&self) {
+        use crate::cardmem::reserve;
+        static ASKED: std::sync::Once = std::sync::Once::new();
+        ASKED.call_once(|| {
+            let Some(adapter) = self.adapter.as_ref() else { return };
+            let Some([[_, _, offered, _], _]) = self.video_memory_groups() else { return };
+            let ask = reserve::parse(std::env::var_os("LARP_CARD_RESERVE").as_deref());
+            let bytes = reserve::amount(ask, self.adapter_memory(), offered, crate::cardmem::asked_budget());
+            reserve::ask_for(bytes, |b| {
+                // SAFETY: a plain call on the live adapter; it reads and keeps no memory of ours.
+                unsafe { adapter.SetVideoMemoryReservation(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, b) }
+            });
+        });
     }
 
     /// Logs [`Self::video_memory_groups`], with `when` it is said.
@@ -19672,6 +19736,7 @@ impl Host {
     /// counted in `pool` (`crate::hostmem`); committed, so zeroed.
     #[track_caller]
     pub(crate) fn shared_buffer(&self, pool: Pool, size: u64) -> Option<(ID3D12Resource, *mut u8)> {
+        let _slow = crate::slow::step("shared buffer", size >> 10);
         crate::made::at("shared buffer", size);
         MADE[2].fetch_add(1, Ordering::Relaxed);
         MADE[3].fetch_add(size, Ordering::Relaxed);
@@ -19733,6 +19798,7 @@ impl Host {
     /// if the host has such heaps (`GPUUploadHeapSupported`; a large BAR).
     /// Starts in the common state. Counted in `pool` (`crate::hostmem`).
     pub(crate) fn card_mapped_buffer(&self, pool: Pool, size: u64) -> Option<(ID3D12Resource, *mut u8)> {
+        let _slow = crate::slow::step("card mapped buffer", size >> 10);
         self.card_mapped_buffer_as(pool, size, false)
     }
 
@@ -19766,6 +19832,7 @@ impl Host {
     /// Taken slices use enhanced barriers and may copy between disjoint
     /// ranges of one resource. Only older devices need legacy creation.
     pub(crate) fn direct_slab_buffer(&self, size: u64) -> Option<(ID3D12Resource, *mut u8)> {
+        let _slow = crate::slow::step("direct slab buffer", size >> 10);
         self.mapped_buffer(Pool::Copies, size, true, self.device.cast::<ID3D12Device10>().ok())
     }
 
@@ -19840,6 +19907,7 @@ impl Host {
     /// (`crate::hostmem`).
     #[track_caller]
     pub(crate) fn uav_buffer(&self, pool: Pool, size: u64) -> Option<ID3D12Resource> {
+        let _slow = crate::slow::step("uav buffer", size >> 10);
         crate::made::at("card buffer", size);
         MADE[4].fetch_add(1, Ordering::Relaxed);
         MADE[5].fetch_add(size, Ordering::Relaxed);
@@ -19894,6 +19962,7 @@ impl Host {
         size: u64,
         placement: Option<(&ID3D12Heap, u64)>,
     ) -> Option<ID3D12Resource> {
+        let _slow = crate::slow::step("owned title buffer", size >> 10);
         let device = self.device.cast::<ID3D12Device10>().ok()?;
         let desc = D3D12_RESOURCE_DESC1 {
             Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
@@ -19945,6 +20014,7 @@ impl Host {
     /// [`Host::owned_title_buffer`]'s buffer reserved, its memory the tiles
     /// its caller maps (`crate::poolheap::map`) (larpcity/larp#5693).
     pub(crate) fn owned_title_buffer_reserved(&self, size: u64) -> Option<ID3D12Resource> {
+        let _slow = crate::slow::step("reserved title buffer", size >> 10);
         let device = self.device.cast::<ID3D12Device10>().ok()?;
         let desc = crate::poolheap::buffer_desc(size);
         let mut buffer: Option<ID3D12Resource> = None;
@@ -19991,7 +20061,8 @@ impl Host {
         };
         let mut heap: Option<ID3D12Heap> = None;
         // SAFETY: plain creation.
-        let made = unsafe { self.device.CreateHeap(&desc, &mut heap) };
+        let _slow = crate::slow::step("create uav heap", size >> 20);
+    let made = unsafe { self.device.CreateHeap(&desc, &mut heap) };
         let heap = match made.ok().and(heap) {
             Some(heap) => heap,
             None => {
@@ -20034,7 +20105,8 @@ impl Host {
         };
         let mut heap: Option<ID3D12Heap> = None;
         // SAFETY: plain creation.
-        let made = unsafe { self.device.CreateHeap(&desc, &mut heap) };
+        let _slow = crate::slow::step("create mapped uav heap", size >> 20);
+    let made = unsafe { self.device.CreateHeap(&desc, &mut heap) };
         let Some(heap) = made.ok().and(heap) else {
             tracing::warn!(size, "host buffers: no heap in card memory the CPU maps for an unordered-access buffer");
             return None;
