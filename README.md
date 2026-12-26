@@ -12,7 +12,7 @@
 Veyr runs your own copy of Americas on a Windows PC. It pairs a game host with its own launcher, which picks settings for your graphics card, installs what it needs and shows what caused each stutter.
 
 > [!IMPORTANT]
-> **No game files are included.** You need your own copy. Veyr is a fan project and a release candidate, so back up your saves.
+> **No save files are included.** You need your own save progress. so back up your saves.
 
 **Disclaimer:** I disclaim all responsibility for any content displayed in the game, including anything that may be considered sinful. I do not endorse or condone such content. **Use at your own responsibility.**
 
