@@ -6,7 +6,8 @@
   <a href="https://github.com/abonael/veyr/releases"><b>التحميل</b></a> &nbsp;|&nbsp;
   <a href="#كروت-الشاشة">كروت الشاشة</a> &nbsp;|&nbsp;
   <a href="#الخيارات">الخيارات</a> &nbsp;|&nbsp;
-  <a href="README.md">English</a>
+  <a href="README.md">English</a> &nbsp;|&nbsp;
+  <a href="https://discord.gg/fJkjUHHJBP"><b>الديسكورد</b></a> &nbsp;|&nbsp;
 </p>
 
 برنامج Veyr يشغّل نسختك من Americas على ويندوز. يجمع محرك تشغيل مع مشغّل خاص به يختار الإعدادات المناسبة لكرتك، ويثبّت المكونات المطلوبة، ويوضح سبب كل تقطيعة.
