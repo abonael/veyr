@@ -5,7 +5,7 @@
   <a href="#graphics-cards">Graphics cards</a> &nbsp;|&nbsp;
   <a href="#options">Options</a> &nbsp;|&nbsp;
   <a href="docs/TROUBLESHOOTING.md">Troubleshooting</a> &nbsp;|&nbsp;
-  <a href="README.ar.md">العربية</a>
+  <a href="README.ar.md">العربية</a> &nbsp;|&nbsp;
   <a href="https://discord.gg/fJkjUHHJBP">Discord</a>
 </p>
 
